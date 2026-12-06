@@ -35,7 +35,7 @@ fn render_reports_when_svg_exceeds_the_nesting_limit() {
         fs::write(&input, svg).unwrap();
     };
 
-    write_nested_svg(1023);
+    write_nested_svg(255);
     bin()
         .arg("render")
         .arg(&input)
@@ -43,7 +43,7 @@ fn render_reports_when_svg_exceeds_the_nesting_limit() {
         .assert()
         .success();
 
-    write_nested_svg(1024);
+    write_nested_svg(256);
     bin()
         .arg("render")
         .arg(&input)

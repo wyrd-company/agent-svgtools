@@ -52,7 +52,11 @@ pub struct IntrinsicSize {
 
 /// Parse SVG bytes into a render tree, loading system fonts for text support.
 fn parse_tree(svg: &[u8]) -> Result<usvg::Tree> {
-    let mut opt = usvg::Options::default();
+    let mut opt = usvg::Options {
+        // Deep SVG parsing can exhaust the Windows stack before the usvg default limit.
+        max_depth: 256,
+        ..usvg::Options::default()
+    };
     opt.fontdb_mut().load_system_fonts();
     usvg::Tree::from_data(svg, &opt).context("failed to parse SVG")
 }
