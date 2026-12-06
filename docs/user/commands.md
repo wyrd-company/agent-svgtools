@@ -21,9 +21,9 @@ relationships:
 `--max-regions`. Artifact files are written only to paths explicitly supplied
 by the caller.
 
-`render` and `judge` use resvg 0.50. Inherited `currentColor`, SVG filters, fractional pattern tiles, and some text can render differently from earlier versions. `judge` scores the resulting pixels, so the same SVG and reference image can produce different scores after the upgrade.
+`render` and `judge` use resvg 0.50. Inherited `currentColor`, SVG filters, fractional pattern tiles, and some text can render differently from earlier versions. Empty SVG groups no longer expand their parent's bounding box, which can change the area affected by filters, clip paths, and masks. `judge` scores the resulting pixels, so the same SVG and reference image can produce different scores after the upgrade.
 
-CSS rules after XML comments in `<style>` elements are applied. The renderer ignores clip, mask, pattern, marker, and filter references that would close a cycle. SVGs that exceed the parser's default nesting limit of 1,024 levels fail with `failed to parse SVG`.
+CSS rules after XML comments in `<style>` elements are applied. The renderer ignores clip, mask, pattern, marker, and filter references that would close a cycle. SVGs that exceed the parser's default nesting limit fail with `failed to parse SVG`. For example, a rectangle inside 1,023 nested `<g>` elements renders, while 1,024 nested groups exceed the limit.
 
 ## Output conventions
 

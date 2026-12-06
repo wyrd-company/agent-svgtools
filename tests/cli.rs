@@ -4,6 +4,7 @@ mod common;
 
 use common::{bin, fixture, render_reference};
 use predicates::prelude::*;
+use std::fs;
 
 #[test]
 fn render_writes_png_and_reports_dimensions() {
@@ -18,6 +19,39 @@ fn render_writes_png_and_reports_dimensions() {
         .success()
         .stdout(predicate::str::contains("width: 256"));
     assert!(out.exists());
+}
+
+#[test]
+fn render_reports_when_svg_exceeds_the_nesting_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("nested.svg");
+    let output = dir.path().join("out.png");
+    let write_nested_svg = |groups| {
+        let opening_groups = "<g>".repeat(groups);
+        let closing_groups = "</g>".repeat(groups);
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2">{opening_groups}<rect width="2" height="2"/>{closing_groups}</svg>"#
+        );
+        fs::write(&input, svg).unwrap();
+    };
+
+    write_nested_svg(1023);
+    bin()
+        .arg("render")
+        .arg(&input)
+        .arg(&output)
+        .assert()
+        .success();
+
+    write_nested_svg(1024);
+    bin()
+        .arg("render")
+        .arg(&input)
+        .arg(&output)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("failed to parse SVG"))
+        .stderr(predicate::str::contains("nodes limit reached"));
 }
 
 #[test]
