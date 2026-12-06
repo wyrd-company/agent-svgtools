@@ -4,12 +4,11 @@
 //! SVG text and a machine-readable summary (path/color counts) so the result
 //! can be scored or inspected without re-parsing the SVG.
 
-use anyhow::Result;
+use anyhow::{ensure, Context, Result};
 use image::RgbaImage;
 use serde::Serialize;
 use std::collections::HashSet;
-use visioncortex::PathSimplifyMode;
-use vtracer::{ColorImage, ColorMode, Config, Hierarchical};
+use vtracer::{Clustering, ColorImage, Config, FitMode, Hierarchical, VectorDoc};
 
 /// Curve-fitting mode for traced paths.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -75,18 +74,18 @@ impl Default for TraceOptions {
 impl TraceOptions {
     fn to_config(&self) -> Config {
         Config {
-            color_mode: match self.coloring {
-                Coloring::Color => ColorMode::Color,
-                Coloring::Binary => ColorMode::Binary,
+            clustering: match self.coloring {
+                Coloring::Color => Clustering::ColorCluster,
+                Coloring::Binary => Clustering::Binary,
             },
             hierarchical: match self.layer {
                 LayerMode::Stacked => Hierarchical::Stacked,
                 LayerMode::Cutout => Hierarchical::Cutout,
             },
             mode: match self.curve {
-                CurveMode::Pixel => PathSimplifyMode::None,
-                CurveMode::Polygon => PathSimplifyMode::Polygon,
-                CurveMode::Spline => PathSimplifyMode::Spline,
+                CurveMode::Pixel => FitMode::Pixel,
+                CurveMode::Polygon => FitMode::Polygon,
+                CurveMode::Spline => FitMode::Spline,
             },
             filter_speckle: self.filter_speckle,
             color_precision: self.color_precision,
@@ -96,6 +95,9 @@ impl TraceOptions {
             splice_threshold: self.splice_threshold,
             max_iterations: self.max_iterations,
             path_precision: self.path_precision,
+            // The optimizer otherwise rounds to two decimals when precision is unset.
+            optimize: u8::from(self.path_precision.is_some()),
+            ..Config::default()
         }
     }
 }
@@ -121,30 +123,52 @@ pub struct TraceSummary {
 /// Trace `img` into an SVG using `opts`.
 pub fn trace(img: &RgbaImage, opts: &TraceOptions) -> Result<TraceResult> {
     let (w, h) = img.dimensions();
-    let color_image = ColorImage {
-        pixels: img.as_raw().clone(),
-        width: w as usize,
-        height: h as usize,
+    let is_color = matches!(opts.coloring, Coloring::Color);
+    ensure!(
+        !is_color || (1..=8).contains(&opts.color_precision),
+        "color precision must be between 1 and 8 for color tracing"
+    );
+
+    let pipeline = opts
+        .to_config()
+        .build()
+        .context("vtracer configuration failed")?;
+
+    let doc = if is_color && !img.is_empty() && img.pixels().all(|pixel| pixel[3] == 0) {
+        // The color clusterer panics if transparency leaves it no colors to cluster.
+        VectorDoc::new(w, h)
+    } else {
+        let mut pixels = img.as_raw().clone();
+        if !is_color {
+            // Keep the original red-channel threshold when vtracer averages RGB.
+            for [red, green, blue, _] in pixels.as_chunks_mut::<4>().0 {
+                *green = *red;
+                *blue = *red;
+            }
+        }
+        let color_image = ColorImage {
+            pixels,
+            width: w as usize,
+            height: h as usize,
+        };
+        pipeline.run(&color_image).context("vtracer failed")?
     };
 
-    let svg_file = vtracer::convert(color_image, opts.to_config())
-        .map_err(|e| anyhow::anyhow!("vtracer failed: {e}"))?;
-
-    let path_count = svg_file.paths.len();
-    let color_count = svg_file
-        .paths
-        .iter()
-        .map(|p| (p.color.r, p.color.g, p.color.b, p.color.a))
-        .collect::<HashSet<_>>()
-        .len();
+    let mut path_count = 0;
+    let mut fills = HashSet::new();
+    for shape in doc.shapes.iter().filter(|shape| !shape.path.is_empty()) {
+        path_count += 1;
+        let color = shape.paint.color();
+        fills.insert((color.r, color.g, color.b));
+    }
 
     Ok(TraceResult {
-        svg: svg_file.to_string(),
+        svg: pipeline.writer.write(&doc),
         summary: TraceSummary {
             width: w,
             height: h,
             path_count,
-            color_count,
+            color_count: fills.len(),
         },
     })
 }

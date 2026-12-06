@@ -27,9 +27,6 @@ roxmltree = "0.21"
 resvg = "0.50"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "tiff"] }
 vtracer = "1.0"
-# Only for `PathSimplifyMode`, which vtracer does not re-export.
-# Must match the visioncortex version vtracer depends on.
-visioncortex = "0.8"
 
 [dev-dependencies]
 assert_cmd = "2"

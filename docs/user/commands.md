@@ -25,6 +25,8 @@ by the caller.
 
 CSS rules after XML comments in `<style>` elements are applied. The renderer ignores clip, mask, pattern, marker, and filter references that would close a cycle. The renderer limits SVG tree nesting to 256 levels, down from 1,024 for nested groups. Expanded `<use>` references count toward the limit. Some SVGs that previously rendered now return `failed to parse SVG`. For example, a rectangle inside 255 nested `<g>` elements renders, while 256 nested groups exceed the limit.
 
+`trace` uses vtracer 1.0. Cutout layers now share fitted boundaries. Path geometry and summary counts can differ from earlier versions. Polygon and spline fitting can omit single-pixel marks that `--curve pixel` retains.
+
 ## Output conventions
 
 - TOON is the default output format.

@@ -29,7 +29,7 @@ pub struct Args {
     /// Discard speckles smaller than this many pixels.
     #[arg(long, default_value_t = 4)]
     pub filter_speckle: usize,
-    /// Color quantization precision (higher = more colors).
+    /// Color quantization precision from 1 to 8 (higher = more colors).
     #[arg(long, default_value_t = 6)]
     pub color_precision: i32,
     /// Layer color difference threshold.

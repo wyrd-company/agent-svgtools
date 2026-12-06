@@ -23,7 +23,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toon-format",
- "visioncortex 0.8.10",
  "vtracer",
 ]
 
@@ -2097,17 +2096,6 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "visioncortex"
-version = "0.8.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c9a7e6cc136c7c79b4adbd311c46c323a19db7baf446822b5f90f84375934e3"
-dependencies = [
- "bit-vec 0.6.3",
- "flo_curves 0.3.1",
- "num-traits",
-]
-
-[[package]]
-name = "visioncortex"
 version = "0.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "84af9c2ece99261bf0a14cff5162221350b7288e33a78534017ebf07c9389bff"
@@ -2124,7 +2112,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f58e18e5f56ddc43c756665544fa08c166a71561673c2265a3720f0e3234325"
 dependencies = [
  "flo_curves 0.8.1",
- "visioncortex 0.9.3",
+ "visioncortex",
 ]
 
 [[package]]
