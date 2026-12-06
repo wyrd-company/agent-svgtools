@@ -21,6 +21,10 @@ relationships:
 `--max-regions`. Artifact files are written only to paths explicitly supplied
 by the caller.
 
+`render` and `judge` use resvg 0.50. Inherited `currentColor`, SVG filters, fractional pattern tiles, and some text can render differently from earlier versions. `judge` scores the resulting pixels, so the same SVG and reference image can produce different scores after the upgrade.
+
+CSS rules after XML comments in `<style>` elements are applied. The renderer ignores clip, mask, pattern, marker, and filter references that would close a cycle. SVGs that exceed the parser's default nesting limit of 1,024 levels fail with `failed to parse SVG`.
+
 ## Output conventions
 
 - TOON is the default output format.
