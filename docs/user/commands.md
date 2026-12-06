@@ -23,7 +23,7 @@ by the caller.
 
 `render` and `judge` use resvg 0.50. Inherited `currentColor`, SVG filters, fractional pattern tiles, and some text can render differently from earlier versions. Empty SVG groups no longer expand their parent's bounding box, which can change the area affected by filters, clip paths, and masks. `judge` scores the resulting pixels, so the same SVG and reference image can produce different scores after the upgrade.
 
-CSS rules after XML comments in `<style>` elements are applied. The renderer ignores clip, mask, pattern, marker, and filter references that would close a cycle. SVGs that exceed the renderer's nesting limit fail with `failed to parse SVG`. For example, a rectangle inside 255 nested `<g>` elements renders, while 256 nested groups exceed the limit.
+CSS rules after XML comments in `<style>` elements are applied. The renderer ignores clip, mask, pattern, marker, and filter references that would close a cycle. The renderer limits SVG tree nesting to 256 levels, down from 1,024 for nested groups. Expanded `<use>` references count toward the limit. Some SVGs that previously rendered now return `failed to parse SVG`. For example, a rectangle inside 255 nested `<g>` elements renders, while 256 nested groups exceed the limit.
 
 ## Output conventions
 
