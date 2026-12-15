@@ -26,8 +26,7 @@ brew install agent-svgtools
 
 ## Build and install with Cargo
 
-Cargo builds from source and requires Rust 1.88 or newer. Install the latest
-published release from crates.io:
+Cargo builds from source and requires Rust 1.89 or newer. Install the latest published release from crates.io:
 
 ```bash
 cargo install agent-svgtools
