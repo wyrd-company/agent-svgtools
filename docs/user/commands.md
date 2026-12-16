@@ -25,6 +25,8 @@ by the caller.
 
 CSS rules after XML comments in `<style>` elements are applied. The renderer ignores clip, mask, pattern, marker, and filter references that would close a cycle. The renderer limits SVG tree nesting to 256 levels, down from 1,024 for nested groups. Expanded `<use>` references count toward the limit. Some SVGs that previously rendered now return `failed to parse SVG`. For example, a rectangle inside 255 nested `<g>` elements renders, while 256 nested groups exceed the limit.
 
+`inspect`, `render`, and `judge` require well-formed XML and limit each element to 65,535 attributes. They reject repeated default namespace declarations on the same element, processing instructions with the reserved target `xml` in any letter case, and invalid numeric character references. `inspect` also rejects DTD entity declarations. For `render` and `judge`, a general entity reference must resolve to a general entity, such as a predefined entity or one declared in the DTD. When parsing fails, the command exits with code `1`, prints `failed to parse SVG` to stderr, and emits no report.
+
 `trace` uses vtracer 1.0. Cutout layers now share fitted boundaries. Path geometry and summary counts can differ from earlier versions. Polygon and spline fitting can omit single-pixel marks that `--curve pixel` retains.
 
 ## Output conventions
@@ -34,7 +36,6 @@ CSS rules after XML comments in `<style>` elements are applied. The renderer ign
   on subcommands.
 - JSONL emits a header record followed by one record per list item where a
   command has list output.
-- Exit code `0` means success, `1` means a usage or I/O failure, and `2` means a
-  `judge` or `compare` threshold was not met.
+- Exit code `0` means success, `1` means a usage, I/O, or parsing failure, and `2` means a `judge` or `compare` threshold was not met.
 
 Run `agent-svgtools <command> --help` for all arguments and exact wording.

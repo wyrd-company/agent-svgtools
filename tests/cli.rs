@@ -4,6 +4,7 @@ mod common;
 
 use common::{bin, fixture, render_reference};
 use predicates::prelude::*;
+use std::fmt::Write as _;
 use std::fs;
 
 #[test]
@@ -170,6 +171,70 @@ fn inspect_reports_structure_palette_and_safety() {
         .stdout(predicate::str::contains("\"authored_graphics\""))
         .stdout(predicate::str::contains("\"palette\""))
         .stdout(predicate::str::contains("\"vector_only\":true"));
+}
+
+#[test]
+fn inspect_and_render_reject_unsupported_xml_without_a_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("out.png");
+    for (name, svg) in [
+        (
+            "duplicate-namespace.svg",
+            r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns="urn:duplicate" width="2" height="2"/>"#,
+        ),
+        (
+            "reserved-pi.svg",
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><?XmL sample?></svg>"#,
+        ),
+        (
+            "invalid-reference.svg",
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><text>&#xD800;</text></svg>"#,
+        ),
+        (
+            "parameter-entity.svg",
+            r#"<!DOCTYPE svg [<!ENTITY % label "sample">]><svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><text>&label;</text></svg>"#,
+        ),
+    ] {
+        let input = dir.path().join(name);
+        fs::write(&input, svg).unwrap();
+        bin()
+            .arg("inspect")
+            .arg(&input)
+            .assert()
+            .code(1)
+            .stdout(predicate::str::is_empty())
+            .stderr(predicate::str::contains("failed to parse SVG"));
+        bin()
+            .arg("render")
+            .arg(&input)
+            .arg(&output)
+            .assert()
+            .code(1)
+            .stdout(predicate::str::is_empty())
+            .stderr(predicate::str::contains("failed to parse SVG"));
+        assert!(!output.exists());
+    }
+}
+
+#[test]
+fn inspect_rejects_an_element_above_the_attribute_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("attribute-limit.svg");
+    let mut svg = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg"><g"#);
+    for index in 0..=u16::MAX {
+        write!(svg, " data-a{index}=\"\"").unwrap();
+    }
+    svg.push_str("/></svg>");
+    fs::write(&input, svg).unwrap();
+
+    bin()
+        .arg("inspect")
+        .arg(input)
+        .assert()
+        .code(1)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("failed to parse SVG"))
+        .stderr(predicate::str::contains("too many attributes"));
 }
 
 #[test]
