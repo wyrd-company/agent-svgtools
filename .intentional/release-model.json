@@ -1,0 +1,97 @@
+{
+  "$schema": "https://intentional.foo/schemas/release-model/1",
+  "paths": {
+    "config": ".intentional/config.yml",
+    "intents": ".intentional/intents",
+    "model": ".intentional/release-model.json"
+  },
+  "release_groups": {
+    "fixed": [],
+    "linked": []
+  },
+  "release_units": {
+    "agent-svgtools": {
+      "changelog": "CHANGELOG.md",
+      "depends_on": [],
+      "disposition": "managed",
+      "ecosystems": [
+        "cargo",
+        "npm"
+      ],
+      "path": ".",
+      "projections": [
+        {
+          "adapter": "cargo",
+          "file": "Cargo.toml",
+          "generic": false,
+          "mode": "committed",
+          "native_identity": "agent-svgtools",
+          "workspace_file": "Cargo.toml"
+        },
+        {
+          "adapter": "npm",
+          "file": "npm/package.json",
+          "generic": false,
+          "mode": "committed",
+          "native_identity": "@wyrd-company/agent-svgtools",
+          "workspace_file": "npm/package.json"
+        },
+        {
+          "adapter": "yaml",
+          "file": "/docs/user/docs.yml",
+          "generic": true,
+          "mode": "committed",
+          "pointer": "/products/agent-svgtools/version",
+          "workspace_file": "docs/user/docs.yml"
+        }
+      ],
+      "release_record": "required",
+      "sources": [
+        {
+          "detector": "cargo-package",
+          "path": "Cargo.toml"
+        },
+        {
+          "detector": "npm-package",
+          "path": "npm/package.json"
+        }
+      ],
+      "tags": {
+        "primary": {
+          "role": "primary",
+          "tag_after": [],
+          "template": "{version}"
+        }
+      }
+    },
+    "agent-svgtools-docs": {
+      "changelog": "docs/user/CHANGELOG.md",
+      "depends_on": [
+        "agent-svgtools"
+      ],
+      "disposition": "managed",
+      "ecosystems": [],
+      "path": "docs/user",
+      "projections": [
+        {
+          "adapter": "yaml",
+          "file": "/docs/user/docs.yml",
+          "generic": true,
+          "mode": "committed",
+          "pointer": "/products/agent-svgtools/docs-version",
+          "workspace_file": "docs/user/docs.yml"
+        }
+      ],
+      "release_record": "required",
+      "sources": [],
+      "tags": {
+        "primary": {
+          "role": "primary",
+          "tag_after": [],
+          "template": "{id}@{version}"
+        }
+      }
+    }
+  },
+  "workspace_tags": {}
+}
