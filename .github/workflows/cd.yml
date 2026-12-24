@@ -72,11 +72,30 @@ jobs:
 
       - name: Build release binary
         shell: bash
+        env:
+          # The Windows executable must run without the Visual C++ Redistributable.
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: |
           if [ "${{ matrix.cross }}" = "true" ]; then
             cross build --release --target "$TARGET"
           else
             cargo build --release --target "$TARGET"
+          fi
+
+      - name: Verify Windows executable imports
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          imports="$(llvm-readobj --coff-imports "target/$TARGET/release/agent-svgtools.exe")"
+          if ! grep -Ei '^[[:space:]]*Name: [^[:space:]]+\.dll[[:space:]]*$' <<< "$imports"; then
+            echo "::error::No DLL imports found in the Windows release binary"
+            exit 1
+          fi
+          vc_runtime='^[[:space:]]*Name: (atl|concrt|mfcm?|msvcp|msvcr|vcamp|vccorlib|vcomp|vcruntime)[0-9][^[:space:]]*\.dll[[:space:]]*$'
+          if grep -Ei "$vc_runtime" <<< "$imports"; then
+            echo "::error::The Windows release binary imports Visual C++ Redistributable DLLs"
+            exit 1
           fi
 
       - name: Package (unix)
