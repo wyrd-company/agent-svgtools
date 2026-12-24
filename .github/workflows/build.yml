@@ -163,7 +163,7 @@ jobs:
         if: contains(fromJSON(env.TARGETS), 'crates-io')
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-11-15
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.90.0"
       - name: Package the crates
         # The pinned Cargo packages them, as publish-crates-io.yml does, so
         # the crate crates.io records can match the staged one.

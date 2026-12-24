@@ -6,6 +6,18 @@
   ],
   "packageRules": [
     {
+      "description": "The release-chain template owns the Cargo version used to package, smoke test, and publish crates.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["uses-with"],
+      "matchPackageNames": ["rust"],
+      "matchFileNames": [
+        ".github/workflows/build.yml",
+        ".github/workflows/publish-crates-io.yml",
+        ".github/workflows/smoke.yml"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The release-chain template owns the Node.js version in these generated workflows.",
       "matchManagers": ["github-actions"],
       "matchDepTypes": ["uses-with"],

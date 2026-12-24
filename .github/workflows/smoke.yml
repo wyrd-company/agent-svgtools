@@ -190,7 +190,7 @@ jobs:
           path: ${{ runner.temp }}/staged
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-11-15
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.90.0"
       - name: Build and test the packages from their extracted crates
         env:
           CARGO_VERSION: "1.90.0"
