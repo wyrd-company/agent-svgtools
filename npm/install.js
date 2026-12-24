@@ -80,11 +80,13 @@ function sha256(file) {
 }
 
 function extract(archive, destDir, ext) {
-  // `tar` (bsdtar on macOS/Windows, GNU tar on Linux) handles both .tar.gz
-  // and .zip, and ships with every supported platform.
+  // Git Bash puts GNU tar ahead of the Windows tar that supports ZIP files.
+  const tar = process.platform === "win32"
+    ? path.join(process.env.SystemRoot || process.env.WINDIR || "C:\\Windows", "System32", "tar.exe")
+    : "tar";
   const args =
     ext === "zip" ? ["-xf", archive, "-C", destDir] : ["-xzf", archive, "-C", destDir];
-  const r = spawnSync("tar", args, { stdio: "inherit" });
+  const r = spawnSync(tar, args, { stdio: "inherit" });
   if (r.status !== 0) {
     throw new Error(`failed to extract ${archive}`);
   }
