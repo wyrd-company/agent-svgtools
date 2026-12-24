@@ -1,0 +1,26 @@
+name: Write the agent-svgtools Homebrew formula
+description: Create the formula from the release archives and checksums.
+inputs:
+  release:
+    description: GitHub release tag.
+    required: true
+  version:
+    description: Package version.
+    required: true
+  files-directory:
+    description: Directory containing the staged release files.
+    required: true
+  output:
+    description: Destination formula path.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ARTIFACT_ROOT: ${{ inputs.files-directory }}
+        TAG: ${{ inputs.release }}
+        VERSION: ${{ inputs.version }}
+        REPOSITORY: ${{ github.repository }}
+        FORMULA: ${{ inputs.output }}
+      run: bash scripts/write-homebrew-formula.sh

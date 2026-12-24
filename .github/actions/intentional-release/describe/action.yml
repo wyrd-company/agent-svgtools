@@ -1,0 +1,36 @@
+name: Describe the release
+description: >-
+  Verifies the release with intentional verify, and outputs the release units it carries and the publish targets of the plan data whose release unit it carries. Runs in a checkout of the release's version tag with its tags.
+inputs:
+  release:
+    description: The release's version tag.
+    required: true
+outputs:
+  commit:
+    description: The commit the release's version tag names.
+    value: ${{ steps.describe.outputs.commit }}
+  units:
+    description: The release units the release carries, as JSON, in the order of their ids.
+    value: ${{ steps.describe.outputs.units }}
+  versions:
+    description: Each release unit's version, as a JSON object keyed by the unit's id.
+    value: ${{ steps.describe.outputs.versions }}
+  staging-tag:
+    description: The tag of the release's GitHub Release, which is the GitHub Release target unit's tag when carried, or the release's version tag otherwise.
+    value: ${{ steps.describe.outputs.staging-tag }}
+  targets:
+    description: The names of the publish targets the release carries, as JSON.
+    value: ${{ steps.describe.outputs.targets }}
+  notes:
+    description: A file holding the notes for the draft and announcement, which are those of the GitHub Release target's unit when carried, or of every unit otherwise.
+    value: ${{ steps.describe.outputs.notes }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/intentional-release/install
+    - name: Describe
+      id: describe
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+      run: bash "$GITHUB_ACTION_PATH/describe.sh" "$RELEASE" "$RUNNER_TEMP/intentional-release-describe"

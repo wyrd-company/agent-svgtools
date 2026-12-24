@@ -2,7 +2,7 @@
 // Postinstall: download the platform-correct agent-svgtools binary from the
 // matching GitHub Release and unpack it next to the launcher shim.
 //
-// The release assets are produced by .github/workflows/cd.yml as
+// The release assets are produced by the build-release action as
 //   agent-svgtools-<version>-<target>.tar.gz   (unix)
 //   agent-svgtools-<version>-<target>.zip      (windows)
 // each with a sibling .sha256 we verify after download.
@@ -98,24 +98,35 @@ async function main() {
 
   const binDir = path.join(__dirname, "bin");
   fs.mkdirSync(binDir, { recursive: true });
-  const archive = path.join(binDir, asset);
-
-  console.log(`agent-svgtools: downloading ${asset}`);
-  await download(url, archive);
-
-  // Verify the checksum if the .sha256 sidecar is present.
-  try {
-    const expected = (await fetchText(`${url}.sha256`)).trim().split(/\s+/)[0];
+  const stagedFiles = process.env.INTENTIONAL_RELEASE_FILES;
+  if (stagedFiles) {
+    const dir = path.resolve(process.env.INIT_CWD || process.cwd(), stagedFiles);
+    const archive = path.join(dir, asset);
+    const expected = fs.readFileSync(`${archive}.sha256`, "utf8").trim().split(/\s+/)[0];
     const actual = sha256(archive);
-    if (expected && expected !== actual) {
+    if (expected !== actual) {
       throw new Error(`checksum mismatch: expected ${expected}, got ${actual}`);
     }
-  } catch (e) {
-    console.warn(`agent-svgtools: checksum not verified (${e.message})`);
-  }
+    extract(archive, binDir, ext);
+  } else {
+    const archive = path.join(binDir, asset);
+    console.log(`agent-svgtools: downloading ${asset}`);
+    await download(url, archive);
 
-  extract(archive, binDir, ext);
-  fs.rmSync(archive, { force: true });
+    // Verify the checksum if the .sha256 sidecar is present.
+    try {
+      const expected = (await fetchText(`${url}.sha256`)).trim().split(/\s+/)[0];
+      const actual = sha256(archive);
+      if (expected && expected !== actual) {
+        throw new Error(`checksum mismatch: expected ${expected}, got ${actual}`);
+      }
+    } catch (e) {
+      console.warn(`agent-svgtools: checksum not verified (${e.message})`);
+    }
+
+    extract(archive, binDir, ext);
+    fs.rmSync(archive, { force: true });
+  }
 
   const binName = process.platform === "win32" ? "agent-svgtools.exe" : "agent-svgtools";
   const binPath = path.join(binDir, binName);

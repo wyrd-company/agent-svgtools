@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Written by Intentional Release's release-chain template, which keeps it in step with the Intentional CLI compatibility line it works with. Extend it as local>OWNER/REPO//.github/intentional/renovate.",
+  "packageRules": [
+    {
+      "description": "Move the Intentional CLI the release chain records within the line 0.6, to stable releases only, keeping the commit pin and its version comment.",
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/actions/intentional/action.yml"],
+      "matchPackageNames": ["wyrd-company/intentional-cli"],
+      "allowedVersions": "/^0\\.6\\.\\d+$/",
+      "pinDigests": true,
+      "minimumReleaseAge": "1 day",
+      "labels": ["intentional-cli"]
+    }
+  ]
+}

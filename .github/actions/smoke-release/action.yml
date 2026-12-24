@@ -1,0 +1,38 @@
+name: Smoke test agent-svgtools release files
+description: Verify the executable version and render an SVG from the release archive.
+inputs:
+  target:
+    description: Rust target triple.
+    required: true
+  version:
+    description: Expected executable version.
+    required: true
+  files-directory:
+    description: Directory containing the staged release files.
+    required: true
+  archive-directory:
+    description: Directory containing the extracted executable.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        VERSION: ${{ inputs.version }}
+        ARCHIVE_DIRECTORY: ${{ inputs.archive-directory }}
+      run: |
+        set -euo pipefail
+        binary="$ARCHIVE_DIRECTORY/agent-svgtools"
+        if [[ "$TARGET" == *-windows-msvc ]]; then
+          binary="$binary.exe"
+        fi
+        reported_version="$("$binary" --version)"
+        if [[ "${reported_version%$'\r'}" != "agent-svgtools $VERSION" ]]; then
+          echo "::error::Unexpected executable version: $reported_version"
+          exit 1
+        fi
+        output="$(mktemp -d)"
+        trap 'rm -rf -- "$output"' EXIT
+        "$binary" render tests/fixtures/candidate.svg "$output/rendered.png"
+        test -s "$output/rendered.png"

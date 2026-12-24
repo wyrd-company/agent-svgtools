@@ -1,0 +1,82 @@
+name: Build agent-svgtools release files
+description: Build and package agent-svgtools for one Rust target.
+inputs:
+  target:
+    description: Rust target triple.
+    required: true
+  output-directory:
+    description: Directory to write the archive and its checksum.
+    required: true
+  rehearsal:
+    description: Whether this build is a release rehearsal.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      with:
+        targets: ${{ inputs.target }}
+    - name: Install cross
+      if: endsWith(inputs.target, '-linux-musl')
+      uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
+      with:
+        tool: cross
+    - name: Build release binary
+      id: build
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      run: |
+        set -euo pipefail
+        if [[ "$TARGET" == *-linux-musl ]]; then
+          cross build --locked --release --target "$TARGET"
+        else
+          cargo build --locked --release --target "$TARGET"
+        fi
+        version="$(sed -nE 's/^version = "([^"]+)"$/\1/p' Cargo.toml)"
+        test -n "$version"
+        echo "archive=agent-svgtools-$version-$TARGET" >> "$GITHUB_OUTPUT"
+    - name: Verify Windows executable imports
+      if: runner.os == 'Windows'
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        imports="$(llvm-readobj --coff-imports "target/$TARGET/release/agent-svgtools.exe")"
+        if ! grep -Ei '^[[:space:]]*Name: [^[:space:]]+\.dll[[:space:]]*$' <<< "$imports"; then
+          echo "::error::No DLL imports found in the Windows release binary"
+          exit 1
+        fi
+        vc_runtime='^[[:space:]]*Name: (atl|concrt|mfcm?|msvcp|msvcr|vcamp|vccorlib|vcomp|vcruntime)[0-9][^[:space:]]*\.dll[[:space:]]*$'
+        if grep -Ei "$vc_runtime" <<< "$imports"; then
+          echo "::error::The Windows release binary imports Visual C++ Redistributable DLLs"
+          exit 1
+        fi
+    - name: Package Unix executable
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+        ARCHIVE: ${{ steps.build.outputs.archive }}.tar.gz
+      run: |
+        set -euo pipefail
+        mkdir -p "$OUTPUT_DIRECTORY"
+        tar -C "target/$TARGET/release" -czf "$OUTPUT_DIRECTORY/$ARCHIVE" agent-svgtools
+        cd "$OUTPUT_DIRECTORY"
+        shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"
+    - name: Package Windows executable
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        TARGET: ${{ inputs.target }}
+        OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+        ARCHIVE: ${{ steps.build.outputs.archive }}.zip
+      run: |
+        New-Item -ItemType Directory -Force $env:OUTPUT_DIRECTORY | Out-Null
+        $archive = Join-Path $env:OUTPUT_DIRECTORY $env:ARCHIVE
+        Compress-Archive -LiteralPath "target/$env:TARGET/release/agent-svgtools.exe" -DestinationPath $archive
+        $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $env:ARCHIVE" | Out-File -Encoding ascii -NoNewline "$archive.sha256"

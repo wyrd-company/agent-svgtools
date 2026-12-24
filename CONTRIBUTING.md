@@ -56,17 +56,9 @@ and the docs unit `agent-svgtools-docs` (see [Public docs](#public-docs)).
    mapping applies. Commit the intent with the change.
 2. **Status.** `intentional status` shows pending intents and the next version;
    `intentional check` validates configuration, intents, and tag history.
-3. **Plan.** `intentional plan > release-plan.json` saves the digest-bound plan.
-4. **Apply.** `intentional apply` writes the changelog, bumps the manifests and
-   `docs/user/docs.yml`, and consumes the intents. Run `cargo check` so
-   `Cargo.lock` follows the new version, then commit it all as the only change
-   in the release pull request.
-5. **Tag.** After the release commit is on `main`,
-   `intentional tag --plan release-plan.json` creates the annotated tag. Push it.
+3. **Release.** After `ci` succeeds on `main`, the Intentional Release chain consumes pending intents, updates the changelog and versions, and tags the release. It builds and smoke tests the archives before publishing to GitHub Releases, crates.io, npm, and the Homebrew tap.
 
-Pushing the tag runs the `cd` workflow. It verifies the tag matches
-`Cargo.toml`, builds and checksums binaries for all targets, creates the GitHub
-Release, then publishes to crates.io, npm, and the Homebrew tap.
+The release plan lives in `.github/intentional/plan.json`. The [Intentional Release adoption guide](https://intentional.foo/docs/release/adopt/) covers updating the Toha template and setting up trusted publishing. Pull requests rehearse the binary builds and smoke tests.
 
 ## Public docs
 
@@ -88,7 +80,4 @@ intentional add --release-unit agent-svgtools-docs:patch \
   --message "Describe the docs change."
 ```
 
-Intentional writes `version` and `docs-version` into `docs/user/docs.yml`; do
-not edit them. The `Publish docs` workflow runs after the `cd` workflow
-succeeds for a release tag, on a push of an `agent-svgtools-docs@*` tag, and by
-manual dispatch. A plain push to `main` does not publish.
+Intentional writes `version` and `docs-version` into `docs/user/docs.yml`. The release chain calls `Publish docs` for product and docs releases. You can also run `Publish docs` manually for an existing tag or commit.

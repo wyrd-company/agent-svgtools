@@ -1,0 +1,24 @@
+name: Stage the release's files
+description: >-
+  Attaches the release's files to its draft GitHub Release, creating the draft at the staging tag when there is none, and outputs the result of built: each publish target's staged files with their SHA-256 digests, as GitHub reports them.
+inputs:
+  release:
+    description: The staging tag, which is the GitHub Release target unit's tag when carried or the dispatch tag otherwise.
+    required: true
+  directory:
+    description: A folder holding one folder per publish target, named as in the plan, with the files to stage for it.
+    required: true
+  notes:
+    description: A file holding the draft's release notes, used when this creates the draft.
+    required: false
+    default: ""
+  token:
+    description: A token with the permission contents write on this repository.
+    required: false
+    default: ${{ github.token }}
+outputs:
+  result:
+    description: The result of built, as JSON.
+runs:
+  using: node24
+  main: index.mjs

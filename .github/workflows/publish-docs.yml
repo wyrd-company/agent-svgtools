@@ -5,19 +5,20 @@
 # ---
 name: Publish docs
 
-# Publishes docs/user/ to wyrd.foo through the wyrd.foo reusable workflow:
-# when the cd workflow succeeds for a pushed release tag, on a push of a docs
-# tag, and by dispatch for an existing tag or commit. The docs come from the
-# ref. A plain push to main does not publish. The publisher reads the release
-# tag's GitHub Release, which the cd workflow creates, so a release publishes
-# only after that workflow succeeds.
+# The release chain calls this for product and docs releases. A manual run can
+# publish an existing tag or commit.
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: [cd]
-    types: [completed]
-  push:
-    tags:
-      - "agent-svgtools-docs@*"
+  workflow_call:
+    inputs:
+      ref:
+        description: Release tag to publish
+        required: false
+        type: string
+    secrets:
+      WYRD_TOOLS_DOCS_PUBLISHER_APP_ID:
+        required: true
+      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       ref:
@@ -46,18 +47,11 @@ permissions: {}
 jobs:
   publish:
     name: Publish to wyrd.foo
-    # The cd workflow runs only for release tags, so a successful run from a
-    # push names a release tag as its head branch.
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
     permissions:
       contents: read
     uses: wyrd-company/wyrd.foo/.github/workflows/publish-docs.yml@5b0c4d53299c778e83426e0946274ba715447f92 # v2
     with:
-      ref: ${{ inputs.ref || github.event.workflow_run.head_branch || github.ref_name }}
+      ref: ${{ inputs.ref || github.ref_name }}
       feature: ${{ inputs.feature || false }}
       feature-product: ${{ inputs.feature-product || '' }}
       feature-days: ${{ inputs.feature-days || '14' }}

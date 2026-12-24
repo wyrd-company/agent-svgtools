@@ -1,0 +1,81 @@
+{
+  "targets": {
+    "github-release": {
+      "kind": "github-release",
+      "release_unit": "agent-svgtools",
+      "follows": [],
+      "consumer_path": {}
+    },
+    "crates-io": {
+      "kind": "crates-io",
+      "release_unit": "agent-svgtools",
+      "follows": [],
+      "consumer_path": {
+        "packages": [
+          "agent-svgtools"
+        ],
+        "registry": "https://index.crates.io"
+      }
+    },
+    "npm": {
+      "kind": "npm",
+      "release_unit": "agent-svgtools",
+      "follows": [
+        "github-release"
+      ],
+      "consumer_path": {
+        "packages": [
+          "@wyrd-company/agent-svgtools"
+        ],
+        "registry": "https://registry.npmjs.org"
+      }
+    },
+    "homebrew": {
+      "kind": "homebrew",
+      "release_unit": "agent-svgtools",
+      "follows": [
+        "github-release"
+      ],
+      "consumer_path": {
+        "path": "Formula/agent-svgtools.rb",
+        "repository": "wyrd-company/homebrew-tools"
+      }
+    }
+  },
+  "hooks": {
+    "publish-product-docs": {
+      "release_unit": "agent-svgtools",
+      "follows": [
+        "github-release",
+        "crates-io",
+        "npm",
+        "homebrew"
+      ],
+      "tag_input": "ref"
+    },
+    "publish-standalone-docs": {
+      "release_unit": "agent-svgtools-docs",
+      "follows": [
+        "github-release",
+        "crates-io",
+        "npm",
+        "homebrew"
+      ],
+      "tag_input": "ref"
+    }
+  },
+  "environments": [],
+  "workflows": {
+    "built": "build.yml",
+    "smoked:github-release": "smoke.yml",
+    "smoked:crates-io": "smoke.yml",
+    "smoked:npm": "smoke.yml",
+    "smoked:homebrew": "smoke.yml",
+    "published:github-release": "publish-github-release.yml",
+    "published:crates-io": "publish-crates-io.yml",
+    "published:npm": "publish-npm.yml",
+    "published:homebrew": "publish-homebrew.yml",
+    "ran:publish-product-docs": "publish-docs.yml",
+    "ran:publish-standalone-docs": "publish-docs.yml"
+  }
+}

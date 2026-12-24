@@ -1,0 +1,61 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+# The release's run calls this to publish the GitHub Release, once every smoke
+# test has passed. It makes the release's draft public with the files the
+# build staged, after checking that the draft holds exactly those files.
+name: Publish GitHub Release
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: The release's version tag, at which the release's run runs.
+        required: true
+        type: string
+      staged:
+        description: The files the build staged, by publish target, with their SHA-256 digests, as build.yml outputs them.
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: describe
+        uses: ./.github/actions/intentional-release/describe
+        with:
+          release: ${{ inputs.release }}
+      - name: Check the draft against the build's files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.describe.outputs.staging-tag }}
+          STAGED: ${{ inputs.staged }}
+        run: bash .github/actions/intentional-release/staged/check-draft.sh "$TAG"
+      - name: Publish the staged draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.describe.outputs.staging-tag }}
+          VERSIONS: ${{ steps.describe.outputs.versions }}
+        run: |
+          unit="$(jq -er '.targets["github-release"].release_unit' .github/intentional/plan.json)"
+          version="$(jq -er --arg unit "$unit" '.[$unit]' <<<"$VERSIONS")"
+          draft="$(gh release view --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft -- "$TAG")"
+          if [[ "$draft" == false ]]; then
+            echo "GitHub Release $TAG is already public."
+            exit 0
+          fi
+          prerelease=false
+          if [[ "${version%%+*}" == *-* ]]; then prerelease=true; fi
+          gh release edit --repo "$GITHUB_REPOSITORY" --verify-tag --draft=false --prerelease="$prerelease" -- "$TAG"

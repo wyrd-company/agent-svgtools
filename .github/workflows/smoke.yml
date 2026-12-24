@@ -1,0 +1,261 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+# The release's run calls this once for each publish target, and each call
+# tests one target. Only the download job can read drafts with a write token,
+# and it checks every file it downloads against the files the build staged.
+# Test jobs receive the files as a run artifact.
+
+name: Release smoke tests
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: The release's version tag, at which the release's run runs.
+        required: true
+        type: string
+      step:
+        description: The smoke step to run, such as smoked:github-release.
+        required: true
+        type: string
+      staged:
+        description: The files the build staged, by publish target, with their SHA-256 digests, as build.yml outputs them.
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  download:
+    name: Download the staged files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+    outputs:
+      target: ${{ steps.select.outputs.target }}
+      version: ${{ steps.select.outputs.version }}
+      archives: ${{ steps.select.outputs.archives }}
+      staging-tag: ${{ steps.describe.outputs.staging-tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: describe
+        uses: ./.github/actions/intentional-release/describe
+        with:
+          release: ${{ inputs.release }}
+      - id: select
+        name: Select the files for this smoke step
+        env:
+          STEP: ${{ inputs.step }}
+          TARGETS: ${{ steps.describe.outputs.targets }}
+          VERSIONS: ${{ steps.describe.outputs.versions }}
+        run: |
+          target="${STEP#smoked:}"
+          if [[ "$STEP" != smoked:* ]] || ! jq -e --arg target "$target" 'index($target) != null' <<<"$TARGETS" >/dev/null; then
+            echo "::error::No smoke test for $STEP in this release."
+            exit 1
+          fi
+          settings="$(jq -ec --arg target "$target" '.targets[$target]' .github/intentional/plan.json)"
+          unit="$(jq -er '.release_unit' <<<"$settings")"
+          version="$(jq -er --arg unit "$unit" '.[$unit]' <<<"$VERSIONS")"
+          archives=false
+          files='[]'
+          case "$target" in
+            github-release) archives=true ;;
+            crates-io)
+              files="$(jq -c --arg version "$version" '.consumer_path.packages | map(. + "-" + $version + ".crate")' <<<"$settings")"
+              ;;
+            npm)
+              files="$(jq -c --arg version "$version" '.consumer_path.packages | map(ltrimstr("@") | sub("/"; "-") | . + "-" + $version + ".tgz")' <<<"$settings")"
+              # The packages install the GitHub Release's archives: this
+              # release's staged ones when it carries the GitHub Release, and
+              # otherwise those an earlier release published.
+              if jq -e 'index("github-release") != null' <<<"$TARGETS" >/dev/null; then
+                archives=true
+              fi
+              ;;
+            homebrew)
+              files="$(jq -c '[.consumer_path.path | split("/") | last]' <<<"$settings")"
+              # The formula installs the GitHub Release's archives: this
+              # release's staged ones when it carries the GitHub Release, and
+              # otherwise those an earlier release published.
+              if jq -e 'index("github-release") != null' <<<"$TARGETS" >/dev/null; then
+                archives=true
+              fi
+              ;;
+            *) echo "::error::Unsupported smoke target $target."; exit 1 ;;
+          esac
+          {
+            echo "target=$target"
+            echo "version=$version"
+            echo "files=$files"
+            echo "archives=$archives"
+          } >>"$GITHUB_OUTPUT"
+      - name: Download files from the draft
+        if: steps.select.outputs.archives == 'true' || steps.select.outputs.files != '[]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.describe.outputs.staging-tag }}
+          FILES: ${{ steps.select.outputs.files }}
+          ARCHIVES: ${{ steps.select.outputs.archives }}
+        run: |
+          options=(--draft)
+          if [[ "$ARCHIVES" == true ]]; then
+            options+=(--archives)
+          fi
+          mapfile -t files < <(jq -r '.[]' <<<"$FILES")
+          bash .github/actions/intentional-release/publish/download.sh "${options[@]}" "$TAG" "$RUNNER_TEMP/staged" "${files[@]}"
+      - name: Check the files against the build's
+        if: steps.select.outputs.archives == 'true' || steps.select.outputs.files != '[]'
+        env:
+          STAGED: ${{ inputs.staged }}
+        run: bash .github/actions/intentional-release/staged/check-files.sh "$RUNNER_TEMP/staged"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.select.outputs.archives == 'true' || steps.select.outputs.files != '[]'
+        with:
+          name: smoke-files-${{ steps.select.outputs.target }}
+          path: ${{ runner.temp }}/staged/
+          if-no-files-found: error
+          compression-level: 0
+          # A re-run of this job downloads and uploads the files again.
+          overwrite: true
+
+  binaries:
+    name: Test the staged archives (${{ matrix.target }})
+    needs: download
+    if: needs.download.outputs.target == 'github-release'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: "aarch64-apple-darwin"
+            runner: "macos-latest"
+            archive: "agent-svgtools-{version}-aarch64-apple-darwin.tar.gz"
+          - target: "x86_64-apple-darwin"
+            runner: "macos-15-intel"
+            archive: "agent-svgtools-{version}-x86_64-apple-darwin.tar.gz"
+          - target: "x86_64-unknown-linux-musl"
+            runner: "ubuntu-latest"
+            archive: "agent-svgtools-{version}-x86_64-unknown-linux-musl.tar.gz"
+          - target: "aarch64-unknown-linux-musl"
+            runner: "ubuntu-24.04-arm"
+            archive: "agent-svgtools-{version}-aarch64-unknown-linux-musl.tar.gz"
+          - target: "x86_64-pc-windows-msvc"
+            runner: "windows-latest"
+            archive: "agent-svgtools-{version}-x86_64-pc-windows-msvc.zip"
+    runs-on: ${{ matrix.runner }}
+    steps:
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-files-github-release
+          path: ${{ runner.temp }}/staged
+
+      - name: Extract the build's archive
+        if: matrix.archive != ''
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          VERSION: ${{ needs.download.outputs.version }}
+        run: bash .github/actions/intentional-release/builds/extract.sh "$RUNNER_TEMP/staged/github-release/${ARCHIVE//\{version\}/$VERSION}" "$RUNNER_TEMP/archive"
+      - name: Install and test the staged build
+        uses: "./.github/actions/smoke-release"
+        with:
+          target: ${{ matrix.target }}
+          version: ${{ needs.download.outputs.version }}
+          files-directory: ${{ runner.temp }}/staged/github-release
+          archive-directory: ${{ matrix.archive != '' && format('{0}/archive', runner.temp) || '' }}
+
+  crates:
+    name: Test the staged crates
+    needs: download
+    if: needs.download.outputs.target == 'crates-io'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-files-crates-io
+          path: ${{ runner.temp }}/staged
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-11-15
+        with:
+          toolchain: "1.90.0"
+      - name: Build and test the packages from their extracted crates
+        env:
+          CARGO_VERSION: "1.90.0"
+          VERSION: ${{ needs.download.outputs.version }}
+        run: bash .github/actions/intentional-release/download/smoke-crates.sh
+
+  npm:
+    name: Test the staged npm packages (${{ matrix.runner }})
+    needs: download
+    if: needs.download.outputs.target == 'npm'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - "macos-latest"
+          - "macos-15-intel"
+          - "ubuntu-latest"
+          - "ubuntu-24.04-arm"
+          - "windows-latest"
+    runs-on: ${{ matrix.runner }}
+    steps:
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-files-npm
+          path: ${{ runner.temp }}/staged
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install and test the staged npm tarballs
+        shell: bash
+        env:
+          VERSION: ${{ needs.download.outputs.version }}
+          INTENTIONAL_RELEASE_FILES: ${{ needs.download.outputs.archives == 'true' && format('{0}/staged/github-release', runner.temp) || '' }}
+        run: bash .github/actions/intentional-release/download/smoke-npm.sh
+
+  homebrew:
+    name: Test the staged Homebrew formula (${{ matrix.runner }})
+    needs: download
+    if: needs.download.outputs.target == 'homebrew'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubuntu-latest
+          - "macos-latest"
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-files-homebrew
+          path: ${{ runner.temp }}/staged
+      - name: Install and test the formula from a local tap
+        env:
+          STAGING_TAG: ${{ needs.download.outputs.staging-tag }}
+          INTENTIONAL_RELEASE_FILES: ${{ needs.download.outputs.archives == 'true' && format('{0}/staged/github-release', runner.temp) || '' }}
+        run: bash .github/actions/intentional-release/download/smoke-homebrew.sh

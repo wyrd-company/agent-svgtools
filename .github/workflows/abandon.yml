@@ -1,0 +1,36 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+name: Abandon release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Any version tag of the release to abandon. Run the workflow on the default branch.
+        required: true
+        type: string
+
+# Serializes abandonment with release.yml, including re-runs. GitHub keeps
+# up to 100 runs waiting and cancels a new run beyond that.
+concurrency:
+  group: intentional-release
+  cancel-in-progress: false
+  queue: max
+
+permissions: {}
+
+jobs:
+  abandon:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # deletes the in-flight mark and the release's claim
+      actions: write # starts version.yml for the next release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/intentional-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash .github/actions/intentional-release/release/end.sh "$RELEASE" "$DEFAULT_BRANCH" abandon

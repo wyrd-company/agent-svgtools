@@ -1,0 +1,88 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+#
+# Cuts a release after CI passes on the default branch, or when the release
+# before it ends: lands the version commit for the pending intents on the default branch,
+# tags the landed commit with `intentional tag --plan`, marks it in flight
+# with the branch intentional-release/in-flight, and starts the release's run
+# of release.yml. While a release is in flight, it tags nothing and leaves the
+# pending intents for the next release.
+name: Version
+
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+  # Sent by the end of a release and by abandon.yml, on the default branch.
+  workflow_dispatch:
+
+# One cut runs at a time. GitHub keeps up to 100 waiting runs pending, in the
+# order they started waiting, so a run for an older commit, whose CI ended
+# later, cannot replace the run for the default branch's tip.
+concurrency:
+  group: intentional-release-version
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  cut:
+    name: Cut
+    # After a successful CI run for a push to this repository's default
+    # branch, or a dispatch on the default branch.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch &&
+      github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      release: ${{ steps.cut.outputs.release }}
+      plan: ${{ steps.cut.outputs.plan }}
+      cut-record: ${{ steps.cut.outputs.cut-record }}
+    steps:
+      # The commit CI tested, or for a dispatch the default branch's tip when
+      # the job starts; the cut checks that CI succeeded for it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.event.repository.default_branch }}
+          fetch-depth: 0
+      - name: Commit as GitHub Actions
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - id: cut
+        uses: ./.github/actions/intentional-release/cut
+        with:
+          route: direct
+          default-branch: ${{ github.event.repository.default_branch }}
+          ci-workflow: "ci"
+          after-apply: "cargo update --workspace"
+
+  start:
+    name: Start
+    needs: cut
+    # Once the cut tagged a release or recovered one, including on rerun.
+    if: always() && needs.cut.outputs.release != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/actions/intentional-release
+      - name: Start the release's run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.cut.outputs.release }}
+          PLAN: ${{ needs.cut.outputs.plan }}
+          CUT_RECORD: ${{ needs.cut.outputs.cut-record }}
+        run: bash .github/actions/intentional-release/start/start.sh

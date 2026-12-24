@@ -1,0 +1,21 @@
+# Written by Intentional Release's release-chain template. The line between
+# the toha:user markers is this repository's: it records the Intentional CLI
+# the release chain runs, as the commit of the CLI's Action with the release
+# tag as its comment. Renovate or a person moves it, and template
+# upgrades keep it. The rest of the file is the template's.
+name: Intentional CLI
+description: >-
+  Installs the Intentional CLI this repository records. The release chain's install action checks the pin first and passes the archive digest from the release's verified attestation.
+inputs:
+  archive-sha256:
+    description: The SHA-256 of this runner's Intentional archive, from the release's verified attestation.
+    required: true
+runs:
+  using: composite
+  steps:
+    # >>> toha:user intentional-cli >>>
+    - uses: wyrd-company/intentional-cli@16f094fc51ab3146c135d903c9b648f37717e71b # 0.6.4
+    # <<< toha:user intentional-cli <<<
+      with:
+        command: none
+        archive-sha256: ${{ inputs.archive-sha256 }}

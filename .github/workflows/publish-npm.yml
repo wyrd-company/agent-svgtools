@@ -1,0 +1,130 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+# The release's run calls this to publish the npm packages, once every smoke
+# test has passed and the targets npm follows have published. It succeeds
+# only once npm serves each package's version with the staged tarball, so
+# every job after it can install what was published. To retry, re-run the
+# failed jobs of the release's run: publish leaves a version npm already
+# has, and after a slow registry only served runs again.
+name: Publish npm
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: The release's version tag, at which the release's run runs.
+        required: true
+        type: string
+      staged:
+        description: The files the build staged, by publish target, with their SHA-256 digests, as build.yml outputs them.
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # GitHub lists drafts only to a token with push access. This job reads
+  # the staged tarballs, checks them against the build's, and only those
+  # bytes cross into the publisher.
+  download:
+    name: Download the staged files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.files.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: describe
+        uses: ./.github/actions/intentional-release/describe
+        with:
+          release: ${{ inputs.release }}
+      - id: files
+        name: Download the npm tarballs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.describe.outputs.staging-tag }}
+          VERSIONS: ${{ steps.describe.outputs.versions }}
+        run: |
+          plan=.github/intentional/plan.json
+          unit="$(jq -er '.targets.npm.release_unit' "$plan")"
+          version="$(jq -er --arg unit "$unit" '.[$unit]' <<<"$VERSIONS")"
+          mapfile -t files < <(jq -r --arg version "$version" '
+            .targets.npm.consumer_path.packages[] | ltrimstr("@") | sub("/"; "-") | . + "-" + $version + ".tgz"
+          ' "$plan")
+          bash .github/actions/intentional-release/publish/download.sh "$TAG" "$RUNNER_TEMP/npm-tarballs" "${files[@]}"
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - name: Check the tarballs against the build's
+        env:
+          STAGED: ${{ inputs.staged }}
+        run: bash .github/actions/intentional-release/staged/check-files.sh "$RUNNER_TEMP/npm-tarballs"
+      - name: Save the staged tarballs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staged-npm-tarballs
+          path: ${{ runner.temp }}/npm-tarballs/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  publish:
+    name: Publish npm
+    needs: download
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm exchanges the run's OIDC token for a publish token through
+      # trusted publishing.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/intentional-release
+            .github/intentional
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install the npm client for trusted publishing
+        working-directory: ${{ runner.temp }}
+        run: npm install --global --ignore-scripts --registry=https://registry.npmjs.org npm@11.21.3
+      - name: Download the staged tarballs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staged-npm-tarballs
+          path: ${{ runner.temp }}/npm-tarballs
+      - name: Publish the staged tarballs with trusted publishing
+        env:
+          VERSION: ${{ needs.download.outputs.version }}
+        run: bash .github/actions/intentional-release/publish/npm.sh publish "$RUNNER_TEMP/npm-tarballs"
+
+  served:
+    name: Wait for npm to serve the packages
+    needs: [download, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/intentional-release
+            .github/intentional
+      - name: Check that npm serves the staged tarballs
+        env:
+          VERSION: ${{ needs.download.outputs.version }}
+          STAGED: ${{ inputs.staged }}
+          # Every five seconds, within ten minutes for all the packages.
+          WAIT_SECONDS: 600
+          POLL_SECONDS: 5
+        run: bash .github/actions/intentional-release/publish/npm.sh served

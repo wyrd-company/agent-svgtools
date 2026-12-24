@@ -1,0 +1,238 @@
+# Rendered by Intentional Release's release-chain template. Apply the template again to change it.
+#
+# One run of this workflow carries a release on the standalone chain, from its
+# build to its end. version.yml starts it at the version tag of the release
+# unit named first in the release's plan, so every workflow it calls comes from
+# the tagged commit. Each job calls one step's workflow, and the plan decides
+# which jobs the release runs. To retry a failed release, re-run the run's
+# failed jobs: only they and the jobs after them run again, with the build
+# that was tested. To give up on a release, run abandon.yml with its version
+# tag.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: The release's version tag, of the release unit named first in its plan. Run the workflow at that tag.
+        required: true
+        type: string
+      plan:
+        description: The release's plan, as JSON on one line, as version.yml passes it.
+        required: true
+        type: string
+
+# One run of this workflow or of abandon.yml at a time, every re-run attempt
+# included. GitHub keeps up to 100 others waiting, in the order they arrived,
+# and cancels a new run beyond that.
+concurrency:
+  group: intentional-release
+  cancel-in-progress: false
+  queue: max
+
+permissions: {}
+
+jobs:
+  claim:
+    name: Claim the release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates and deletes the release's claim, a custom ref
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      tags: ${{ steps.claim.outputs.tags }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/intentional-release
+      - id: claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          PLAN: ${{ inputs.plan }}
+        run: bash .github/actions/intentional-release/release/claim.sh "$RELEASE" "$PLAN"
+
+  build:
+    needs: claim
+    if: needs.claim.outputs.claimed == 'true'
+    permissions:
+      contents: write # stages the files on the draft GitHub Release
+      id-token: write # attests the staged files' build provenance in a public repository
+      attestations: write
+    uses: ./.github/workflows/build.yml
+    with:
+      release: ${{ inputs.release }}
+
+  smoke-github-release:
+    needs: [claim, build]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['github-release'].kind == 'github-release'
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+    uses: ./.github/workflows/smoke.yml
+    with:
+      release: ${{ inputs.release }}
+      step: "smoked:github-release"
+      staged: ${{ needs.build.outputs.staged }}
+
+  smoke-crates-io:
+    needs: [claim, build]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['crates-io'].kind == 'crates-io'
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+    uses: ./.github/workflows/smoke.yml
+    with:
+      release: ${{ inputs.release }}
+      step: "smoked:crates-io"
+      staged: ${{ needs.build.outputs.staged }}
+
+  smoke-npm:
+    needs: [claim, build]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['npm'].kind == 'npm'
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+    uses: ./.github/workflows/smoke.yml
+    with:
+      release: ${{ inputs.release }}
+      step: "smoked:npm"
+      staged: ${{ needs.build.outputs.staged }}
+
+  smoke-homebrew:
+    needs: [claim, build]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['homebrew'].kind == 'homebrew'
+    permissions:
+      contents: write # GitHub lists draft releases only to callers with push access.
+    uses: ./.github/workflows/smoke.yml
+    with:
+      release: ${{ inputs.release }}
+      step: "smoked:homebrew"
+      staged: ${{ needs.build.outputs.staged }}
+
+  publish-github-release:
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-npm, smoke-homebrew]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['github-release'].kind == 'github-release'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-github-release.yml
+    with:
+      release: ${{ inputs.release }}
+      staged: ${{ needs.build.outputs.staged }}
+
+  publish-crates-io:
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-npm, smoke-homebrew]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['crates-io'].kind == 'crates-io'
+    permissions:
+      contents: read
+      id-token: write # the registry trusts the run's OIDC token through trusted publishing
+    uses: ./.github/workflows/publish-crates-io.yml
+    with:
+      release: ${{ inputs.release }}
+      staged: ${{ needs.build.outputs.staged }}
+
+  publish-npm:
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-npm, smoke-homebrew, publish-github-release]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['npm'].kind == 'npm'
+    permissions:
+      contents: write
+      id-token: write # the registry trusts the run's OIDC token through trusted publishing
+    uses: ./.github/workflows/publish-npm.yml
+    with:
+      release: ${{ inputs.release }}
+      staged: ${{ needs.build.outputs.staged }}
+
+  publish-homebrew:
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-npm, smoke-homebrew, publish-github-release]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).targets['homebrew'].kind == 'homebrew'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-homebrew.yml
+    with:
+      release: ${{ inputs.release }}
+      staged: ${{ needs.build.outputs.staged }}
+    secrets:
+      FORMULAE_PUBLISH_KEY: ${{ secrets.FORMULAE_PUBLISH_KEY }}
+
+  hook-publish-product-docs:
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-npm, smoke-homebrew, publish-github-release, publish-crates-io, publish-npm, publish-homebrew]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).hooks['publish-product-docs'].release_unit == 'agent-svgtools'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-docs.yml
+    with:
+      "ref": ${{ fromJSON(needs.claim.outputs.tags)['agent-svgtools'] }}
+    secrets:
+      WYRD_TOOLS_DOCS_PUBLISHER_APP_ID: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_APP_ID }}
+      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
+
+  hook-publish-standalone-docs:
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-npm, smoke-homebrew, publish-github-release, publish-crates-io, publish-npm, publish-homebrew]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      fromJSON(inputs.plan).hooks['publish-standalone-docs'].release_unit == 'agent-svgtools-docs'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-docs.yml
+    with:
+      "ref": ${{ fromJSON(needs.claim.outputs.tags)['agent-svgtools-docs'] }}
+    secrets:
+      WYRD_TOOLS_DOCS_PUBLISHER_APP_ID: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_APP_ID }}
+      WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY: ${{ secrets.WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY }}
+
+  publish-notes:
+    name: Publish the GitHub Release
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-npm, smoke-homebrew, publish-github-release, publish-crates-io, publish-npm, publish-homebrew, hook-publish-product-docs, hook-publish-standalone-docs]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success' &&
+      !fromJSON(inputs.plan).targets['github-release']
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # deletes the staged files from the draft GitHub Release and makes it public
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/intentional-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          PLAN: ${{ inputs.plan }}
+          STAGED: ${{ needs.build.outputs.staged }}
+        run: bash .github/actions/intentional-release/staged/publish-notes.sh "$RELEASE"
+
+  end:
+    name: End the release
+    needs: [claim, build, smoke-github-release, smoke-crates-io, smoke-npm, smoke-homebrew, publish-github-release, publish-crates-io, publish-npm, publish-homebrew, hook-publish-product-docs, hook-publish-standalone-docs, publish-notes]
+    if: >-
+      !failure() && !cancelled() && needs.claim.outputs.claimed == 'true' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # deletes the in-flight mark and the release's claim
+      actions: write # starts version.yml for the next release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/intentional-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash .github/actions/intentional-release/release/end.sh "$RELEASE" "$DEFAULT_BRANCH"

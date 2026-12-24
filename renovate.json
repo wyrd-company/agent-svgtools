@@ -1,7 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "github>wyrd-company/.github:renovate-config"
+    "github>wyrd-company/.github:renovate-config",
+    "local>wyrd-company/agent-svgtools//.github/intentional/renovate"
+  ],
+  "packageRules": [
+    {
+      "description": "The release-chain template owns the Node.js version in these generated workflows.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["uses-with"],
+      "matchPackageNames": ["actions/node-versions"],
+      "matchFileNames": [
+        ".github/workflows/build.yml",
+        ".github/workflows/publish-npm.yml",
+        ".github/workflows/smoke.yml"
+      ],
+      "enabled": false
+    }
   ],
   "cargo": {
     "lockFileMaintenance": {

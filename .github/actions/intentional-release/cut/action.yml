@@ -1,0 +1,68 @@
+name: Cut a release
+description: >-
+  Applies the pending intents and lands the version commit by the repository's route, and tags a landed release once no intent is pending, with intentional tag --plan, in one atomic push with the in-flight mark and the run's cut record. Tags nothing while a release is in flight. Runs in a checkout of the commit CI tested with its full history and tags, and Git signed in to push.
+inputs:
+  route:
+    description: direct to commit the version to the default branch, or pull-request to land it through the release pull request from intentional-release/next.
+    required: true
+  default-branch:
+    description: The repository's default branch.
+    required: true
+  ci-workflow:
+    description: The name of the workflow that builds and tests each push to the default branch. A run started by a dispatch cuts only once its newest run for the checked-out commit succeeded.
+    required: true
+  after-apply:
+    description: A command to run after intentional apply, such as one that updates a lockfile. What it changes is committed with the version commit.
+    required: false
+    default: ""
+  approval-environment:
+    description: The GitHub environment with required reviewers to verify before tagging a release.
+    required: false
+    default: ""
+  hooks-caller:
+    description: The workflow that calls the release hooks (release.yml by default, or promote.yml on the service approval path).
+    required: false
+    default: release.yml
+outputs:
+  release:
+    description: The release's dispatch tag, the version tag of the release unit named first in its plan, once its tags are confirmed on origin.
+    value: ${{ steps.cut.outputs.release }}
+  plan:
+    description: The release plan release.yml takes, as JSON on one line.
+    value: ${{ steps.cut.outputs.plan }}
+  cut-record:
+    description: The record commit to delete once the release's run exists.
+    value: ${{ steps.cut.outputs.cut-record }}
+  pull-request:
+    description: true when intentional-release/next holds a release to merge.
+    value: ${{ steps.cut.outputs.pull-request }}
+  title:
+    description: The release pull request's title.
+    value: ${{ steps.cut.outputs.title }}
+  pull-request-body:
+    description: A file holding the release pull request's description.
+    value: ${{ steps.cut.outputs.pull-request-body }}
+  base:
+    description: The default branch commit intentional-release/next is built on.
+    value: ${{ steps.cut.outputs.base }}
+  hooks-refused:
+    description: true when a release hook of intentional-release/next's version commit is refused, which fails version.yml's run once the release pull request is updated.
+    value: ${{ steps.cut.outputs.hooks-refused }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/intentional-release/install
+      with:
+        yq: "true"
+    - name: Cut
+      id: cut
+      shell: bash
+      env:
+        ROUTE: ${{ inputs.route }}
+        DEFAULT_BRANCH: ${{ inputs.default-branch }}
+        CI_WORKFLOW: ${{ inputs.ci-workflow }}
+        AFTER_APPLY: ${{ inputs.after-apply }}
+        APPROVAL_ENVIRONMENT: ${{ inputs.approval-environment }}
+        HOOKS_CALLER: ${{ inputs.hooks-caller }}
+        GH_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/cut.sh" "$ROUTE" "$DEFAULT_BRANCH" "$RUNNER_TEMP/intentional-release-cut"
