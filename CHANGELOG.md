@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.2
+
+### Features
+
+- Default TOON output follows TOON spec v4.4. Empty arrays print as `key: []` instead of `key[0]:`, and strings that start with `#`, such as hex colours, are quoted. A decoder for an earlier TOON spec cannot read the new output.
+
+### Fixes
+
+- Update trace to vtracer 1.0 for shared cutout boundaries and revised path fitting. Trace summaries count the paths and fill colors emitted in the SVG.
+- Install agent-svgtools from npm on Windows when Git Bash is on PATH.
+- SVG parsing rejects repeated default namespace declarations, reserved XML processing instructions, invalid character references, and elements with more than 65,535 attributes. Rendering also rejects general references to parameter entities.
+- Render SVG colors written with CSS hwb() syntax and decode lossless WebP references with a width or height of 16,384 pixels.
+- Building from source now requires Rust 1.89 or later. SVG rendering uses resvg 0.51, which changes the rendering of some filters, clips, markers, dashed paths, and text.
+- Update SVG rendering to resvg 0.50 for corrected inherited colors, filters, and fractional patterns, and apply stylesheet rules across XML comments.
+  
+  The renderer lowers its SVG tree nesting limit to 256 levels, including elements reached through `<use>`. Some previously accepted SVGs now return a parse error.
+- Manage versions, changelog entries, and release tags with Intentional.
+- Add a command reference, score-reading guidance, text handling, and warning signs for unsuitable images to the agent skill.
+- Run the Windows release executable without installing the Microsoft Visual C++ Redistributable.
+- Inspect ignores SVG attribute names in other namespaces and prefers href over xlink:href.
+
 ## 0.2.1
 
 ### Fixes
