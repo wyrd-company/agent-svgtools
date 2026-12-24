@@ -55,7 +55,7 @@ jobs:
       - name: Set up Cargo 1.90.0
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-11-15
         with:
-          toolchain: "1.90.0"
+          toolchain: "1.100.1"
       - id: check
         name: Check the crates against crates.io and the staged crates
         env:
