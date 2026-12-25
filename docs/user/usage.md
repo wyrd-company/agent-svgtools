@@ -9,6 +9,10 @@ relationships:
 
 Use this guide to run a component-first raster-to-SVG reconstruction loop with an AI coding agent or from your own terminal. For a step-by-step walkthrough with downloadable sample files, start with [Getting started](getting-started.md). For how scores and error regions are calculated, see [How scoring works](scoring.md).
 
+![Animated terminal recording showing the component-first reconstruction workflow across palette extraction, foreground judge scoring, visual comparisons, and final SVG inspection](assets/demo.gif)
+
+In the recording, each iteration extracts or checks palette colors, scores the current SVG with `judge --foreground`, views the side-by-side comparison card before editing one named component, and ends with `inspect` confirming a clean, vector-only result.
+
 ## Install the agent workflow skill
 
 Write the embedded agent skill into your working repository so coding agents follow the component-first rules automatically:

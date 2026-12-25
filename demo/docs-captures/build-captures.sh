@@ -5,11 +5,11 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_root=$(cd -- "$script_dir/../.." && pwd)
 temporary_dir=$(mktemp -d)
 font_file=$(fc-match -f '%{file}\n' sans | sed -n '1p')
-trap 'rm -rf -- "$temporary_dir"; rm -f -- /tmp/agent-svgtools-ci-gate-discard.gif' EXIT
+trap 'rm -rf -- "$temporary_dir"; rm -f -- /tmp/agent-svgtools-ci-gate-raw.gif' EXIT
 
 cd "$repo_root"
 cargo build --quiet
-export PATH="$repo_root/target/debug:$PATH"
+export PATH="${CARGO_TARGET_DIR:-$repo_root/target}/debug:$PATH"
 
 examples_dir="$repo_root/docs/user/examples"
 assets_dir="$repo_root/docs/user/assets"
@@ -55,5 +55,8 @@ magick "$temporary_dir/panel-sbs.png" \
   +append -background '#f8fafc' -splice 16x16 -gravity southeast -splice 16x16 \
   "$assets_dir/workflow-artifacts.png"
 
-# 3. CI visual gate terminal capture via VHS
+# 3. CI visual gate terminal recording and still screenshot via VHS
 vhs "$script_dir/ci-gate.tape"
+gifsicle --loopcount=forever --colors 128 -O3 \
+  /tmp/agent-svgtools-ci-gate-raw.gif \
+  > "$assets_dir/ci-gate.gif"

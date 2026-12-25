@@ -23,7 +23,7 @@ Automatic tracing converts pixel contours into hundreds of micro-paths and sampl
 - **Machine-first output** — emits TOON by default for token efficiency, with `--format json`, `--format jsonl`, and `--pretty` available for scripts and CI.
 - **Structural inspection** — reports `viewBox`, authored graphics, path and command counts, groups, reusable definitions, named components, authored palette colors, and unsafe or external resources.
 - **Alpha-aware scoring** — combines pixel match and SSIM, with `--foreground` scope to exclude shared transparent canvas and penalize alpha disagreement. See [How scoring works](scoring.md).
-- **Visual comparison artifacts** — writes diff heatmaps, labeled side-by-side panels, onion-skin blends, and optional coordinate grids only to explicit paths you pass.
+- **Visual comparison artifacts** — writes diff heatmaps, side-by-side panels, onion-skin blends, and optional coordinate grids only to explicit paths you pass.
 
 ## Scores are evidence, not acceptance
 

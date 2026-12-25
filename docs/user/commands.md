@@ -61,7 +61,7 @@ agent-svgtools judge [OPTIONS] <REFERENCE> <CANDIDATE>
 
 ### Output and behavior
 
-- **Report fields:** `reference` (`path`, `width`, `height`), `candidate`, `rendered` (`width`, `height`), `scores` (`scope`: `canvas` or `foreground`, `pixel_match`, `ssim`, `combined`), `warnings`, `regions` (`x`, `y`, `width`, `height`, `error`), optional `artifacts` (`diff_image`, `side_by_side`, `blend`), and optional `threshold` (`value`, `passed`).
+- **Report fields:** `reference` (`path`, `width`, `height`), `candidate`, `rendered` (`width`, `height`), `scores` (`scope`, `pixel_match`, `ssim`, `combined`; `scope` is `canvas` or `foreground`), `warnings`, `regions` (`x`, `y`, `width`, `height`, `error`), optional `artifacts` (`diff_image`, `side_by_side`, `blend`), and optional `threshold` (`value`, `passed`).
 - **JSONL records:** One header record (`type: "judge"`, including `region_count`) followed by one `type: "region"` record per region.
 - **Rendering and parsing:** Uses `resvg` 0.51. The SVG is rendered at the reference image dimensions; an aspect-ratio difference greater than 1% adds a warning to `warnings`. SVG input must be well-formed XML, with at most 65,535 attributes per element and a maximum tree nesting depth of 256 levels (expanded `<use>` references count toward the limit). Repeated default namespace declarations on the same element, processing instructions with the reserved `xml` target in any letter case, invalid numeric character references, and unresolved general entity references fail with exit code `1`, `failed to parse SVG` on stderr, and no report. Recursive clip, mask, pattern, marker, and filter cycles are ignored; empty `<g>` elements do not expand parent bounds; CSS rules after XML comments in `<style>` elements are applied.
 - **Supported raster inputs:** PNG, JPEG, BMP, GIF, WebP, and TIFF.
@@ -155,7 +155,7 @@ agent-svgtools colors [OPTIONS] <IMAGE>
 
 ### Output and behavior
 
-- **Report fields:** `image` and `colors`, where each color entry contains `hex` (`#rrggbb`), `rgb` (`[r, g, b]`), `coverage` (percentage of pixels assigned, `0` to `100`), and `location` (`x`, `y` sample pixel coordinates). Transparent pixels are composited over white before clustering.
+- **Report fields:** `image`, `colors`, where each entry in `colors` contains `hex`, `rgb`, `coverage`, `location` (`location` has `x`, `y`). Transparent pixels are composited over white before clustering.
 - **JSONL records:** One header record (`type: "summary"`, `image`, `count`) followed by one `type: "color"` record per palette entry.
 
 ## `agent-svgtools compare`
@@ -188,7 +188,7 @@ agent-svgtools compare [OPTIONS] <IMAGE_A> <IMAGE_B>
 
 ### Output and behavior
 
-- **Report fields:** `image_a`, `image_b`, `dimensions` (`width`, `height`), `scores` (`scope`: `canvas` or `foreground`, `pixel_match`, `ssim`, `combined`), `warnings`, `regions` (`x`, `y`, `width`, `height`, `error`), optional `artifacts` (`diff_image`, `side_by_side`, `blend`), and optional `threshold` (`value`, `passed`).
+- **Report fields:** `image_a`, `image_b`, `dimensions` (`width`, `height`), `scores` (`scope`, `pixel_match`, `ssim`, `combined`; `scope` is `canvas` or `foreground`), `warnings`, `regions` (`x`, `y`, `width`, `height`, `error`), optional `artifacts` (`diff_image`, `side_by_side`, `blend`), and optional `threshold` (`value`, `passed`).
 - **JSONL records:** One header record (`type: "compare"`, including `region_count`) followed by one `type: "region"` record per region.
 - **Dimension handling:** If `image_b` differs in size from `image_a`, `image_b` is resized to `image_a`'s dimensions using triangle filtering and a warning is added to `warnings`.
 
@@ -209,7 +209,7 @@ agent-svgtools inspect [OPTIONS] <SVG>
 ### Output and behavior
 
 - **Report fields:** `svg`, `view_box`, `width`, `height`, `structure` (`authored_graphics`, `authored_paths`, `path_commands`, `groups`, `reusable_definitions`), `naming` (`named_components`, `ids`), `palette` (`count`, `colors`), and `safety` (`vector_only`, `prohibited_tags`, `scripted_attributes`, `external_references`, `embedded_data`).
-- **XML and namespace rules:** Requires well-formed XML with at most 65,535 attributes per element and rejects DTD entity declarations, repeated default namespace declarations on the same element, processing instructions with the reserved `xml` target in any letter case, and invalid numeric character references. Parsing failures exit with code `1`, print `failed to parse SVG` to stderr, and emit no report.
+- **XML and namespace rules:** Requires well-formed XML with at most 65,535 attributes per element and rejects any DTD (`<!DOCTYPE>`), repeated default namespace declarations on the same element, processing instructions with the reserved `xml` target in any letter case, and invalid numeric character references. Parsing failures exit with code `1`, print `failed to parse SVG` to stderr, and emit no report.
 - **Attribute and safety behavior:** Reads unprefixed SVG attributes only from the no-namespace attribute; reference resolution prefers `href` and falls back to XLink `href` only when `href` is absent. The safety audit is conservative and namespace-agnostic: it flags `foreignObject`, `image`, and `script` tags, any `on*` attribute in any namespace, any non-fragment `href` in any namespace, external URLs or `@import` rules in attributes and `<style>` blocks, and any `data:` payload.
 
 ## `agent-svgtools skill`

@@ -10,7 +10,7 @@ Every `judge` and `compare` run computes three headline metrics and a ranked lis
 
 ## Headline metrics
 
-- **`pixel_match`** (`0` to `100`) is the mean per-channel RGB agreement (`100 * (1 - MAE / 255)`) after compositing both images over opaque white. Identical images score `100`; completely inverted colors score `0`. In foreground scope, RGB agreement is restricted to foreground pixels and multiplied by alpha agreement (`rgb * alpha / 100`).
+- **`pixel_match`** (`0` to `100`) is the mean per-channel RGB agreement (`100 * (1 - MAE / 255)`) after compositing both images over opaque white. Identical images score `100`; pure black against pure white scores `0`. In foreground scope, RGB agreement is restricted to foreground pixels and multiplied by alpha agreement (`rgb * alpha / 100`).
 - **`ssim`** (`0` to `100`) is an in-house mean Structural Similarity Index Measure (Wang et al., 2004) over an 11-tap separable Gaussian window (`sigma = 1.5`) on Rec. 601 luma, clamped to `0..=1` and scaled to `0..=100`. In foreground scope, luma SSIM over the foreground mask is multiplied by alpha-plane SSIM (`luma * alpha / 100`).
 - **`combined`** (`0` to `100`) is the equally weighted mean of `pixel_match` and `ssim` (`0.5 * pixel_match + 0.5 * ssim`). This is the value checked by `--threshold`.
 

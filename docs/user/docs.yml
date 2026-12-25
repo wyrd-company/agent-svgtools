@@ -15,6 +15,7 @@ assets:
   - assets/tutorial-first-pass-diff.png
   - assets/tutorial-final-side-by-side.png
   - assets/workflow-artifacts.png
+  - assets/ci-gate.gif
   - assets/ci-gate.png
   - examples/owl.png
   - examples/first-pass.svg

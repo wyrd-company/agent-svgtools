@@ -70,7 +70,7 @@ The public docs are `docs/user/`: `docs.yml` and the Markdown pages, each with `
 ./scripts/generate-docs.sh
 ```
 
-The documentation screenshots under `docs/user/assets/` (`tutorial-*.png`, `workflow-artifacts.png`, and `ci-gate.png`) are generated from `docs/user/examples/` by `demo/docs-captures/build-captures.sh` (see [`demo/docs-captures/README.md`](demo/docs-captures/README.md)):
+The documentation screenshots and recordings under `docs/user/assets/` (`tutorial-*.png`, `workflow-artifacts.png`, `ci-gate.gif`, and `ci-gate.png`) are generated from `docs/user/examples/` by `demo/docs-captures/build-captures.sh` (see [`demo/docs-captures/README.md`](demo/docs-captures/README.md)):
 
 ```bash
 ./demo/docs-captures/build-captures.sh

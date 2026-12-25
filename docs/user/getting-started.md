@@ -8,6 +8,10 @@ In this tutorial we download a sample raster owl and two SVG revisions, inspect 
 
 Before we start, install `agent-svgtools` ([Installation](install.md)) and confirm that `agent-svgtools --version` runs in your terminal.
 
+![Animated terminal recording of the owl reconstruction workflow showing colors, foreground judge scores across revisions, comparison cards, and a final inspect audit](assets/demo.gif)
+
+The recording above previews the full owl reconstruction loop (`colors`, `judge --foreground` across revisions, visual comparison cards, and `inspect`). Below, we run the core steps ourselves on the same owl reference and SVG files.
+
 ## Download the sample files
 
 First we create a working directory and download the three sample files into it:

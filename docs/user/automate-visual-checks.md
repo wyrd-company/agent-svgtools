@@ -4,14 +4,18 @@ order: 6
 product: agent-svgtools
 ---
 
-Use this guide to enforce visual similarity gates in CI pipelines or shell scripts with `--threshold`, structured JSON/JSONL output, and raster-to-raster comparison. For all accepted flags and exit codes, see [Command reference](commands.md).
+Use this guide to enforce visual similarity gates in CI pipelines or shell scripts with `--threshold`, structured JSON/JSONL output, and raster-to-raster comparison. The commands below run directly against the downloadable tutorial samples ([owl.png](examples/owl.png) and [final.svg](examples/final.svg)); substitute your own reference and candidate paths in your repository. For all accepted flags and exit codes, see [Command reference](commands.md).
+
+![Animated terminal recording running agent-svgtools judge with --threshold 65 exiting 0 in TOON format, then --threshold 80 --format json exiting 2](assets/ci-gate.gif)
+
+The recording runs two consecutive threshold checks against `owl.png` and `final.svg`: the first passes `--threshold 65` with exit code `0`, and the second fails `--threshold 80` with exit code `2` while printing compact JSON on stdout.
 
 ## Gate an SVG against a score threshold
 
 Pass `--threshold <0-100>` to `judge` to compare the `combined` score against a minimum floor:
 
 ```sh
-agent-svgtools judge reference.png candidate.svg --foreground --threshold 65
+agent-svgtools judge owl.png final.svg --foreground --threshold 65
 ```
 
 - When `scores.combined >= threshold`, `agent-svgtools` prints the report with `threshold.passed: true` and exits with code `0`.
@@ -25,7 +29,7 @@ Always pass the same scope (`--foreground` or default `canvas`) that you used wh
 Pass `--format json` (optionally with `--pretty`) when a script or CI step reads fields with `jq` or a JSON parser:
 
 ```sh
-agent-svgtools judge reference.png candidate.svg --foreground --threshold 80 --format json
+agent-svgtools judge owl.png final.svg --foreground --threshold 80 --format json
 ```
 
 ```json
@@ -40,10 +44,11 @@ Use `--format jsonl` when streaming line-by-line records: `judge`, `compare`, an
 
 ## Compare two raster images directly
 
-When a browser or separate renderer already produced a raster PNG, run `compare` with the same `--foreground`, `--threshold`, `--format`, and artifact flags:
+When a browser or separate renderer already produced a raster PNG (here created by rendering `final.svg` to `final.png`), run `compare` with the same `--foreground`, `--threshold`, `--format`, and artifact flags:
 
 ```sh
-agent-svgtools compare expected.png actual.png --foreground --format jsonl
+agent-svgtools render final.svg final.png
+agent-svgtools compare owl.png final.png --foreground --format jsonl
 ```
 
 ```json
@@ -51,7 +56,7 @@ agent-svgtools compare expected.png actual.png --foreground --format jsonl
 {"x":62,"y":0,"width":372,"height":500,"error":14.84,"type":"region"}
 ```
 
-If `actual.png` has different dimensions from `expected.png`, `compare` resizes `actual.png` to match `expected.png` and records a message in `warnings`.
+If the second image has different dimensions from the first image, `compare` resizes the second image to match the first and records a message in `warnings`.
 
 ## Verify a gate works
 
