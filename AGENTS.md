@@ -10,7 +10,10 @@ lives in the library (`src/lib.rs`), with one module per subcommand under
 - Agent skill: `.agents/skills/agent-svgtools/SKILL.md`. The binary embeds it
   (`agent-svgtools skill`), so a change to it ships with the next release.
 - Contributor workflow, release steps, and public docs: `CONTRIBUTING.md`.
-- Public docs: `docs/user/`, published to wyrd.foo.
+- Public docs: `docs/user/`, published to wyrd.foo. `docs/user/commands.md` is
+  generated from the CLI definitions; run `./scripts/generate-docs.sh` after CLI
+  changes. `tests/user_docs.rs` checks reference freshness, links, assets, nav,
+  and tutorial examples during `cargo test`.
 
 ## Checks
 

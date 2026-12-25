@@ -1,66 +1,64 @@
 ---
 title: Installation
-order: 2
+order: 3
 product: agent-svgtools
 install: true
 relationships:
   references: README
 ---
 
-Choose a released binary for the fastest install, or build with Cargo.
+Install a prebuilt release binary with Homebrew or GitHub Releases, build from source with Cargo, or run without installing via `npx`.
 
 ## Homebrew
 
-On macOS or Linux:
+On macOS or Linux, install directly from the tap:
 
-```bash
+```sh
 brew install wyrd-company/tools/agent-svgtools
 ```
 
-Or tap once and install by name afterward:
+Or tap once and install by name:
 
-```bash
+```sh
 brew tap wyrd-company/tools
 brew install agent-svgtools
 ```
 
 ## Build and install with Cargo
 
-Cargo builds from source and requires Rust 1.89 or newer. Install the latest published release from crates.io:
+Building from source requires Rust 1.89 or newer. Install the latest published release from crates.io:
 
-```bash
+```sh
 cargo install agent-svgtools
 ```
 
-Or install the current source from the repository:
+Or install the latest source from the repository:
 
-```bash
+```sh
 cargo install --git https://github.com/wyrd-company/agent-svgtools.git
 ```
 
-For a local checkout:
+To build from a local checkout:
 
-```bash
+```sh
 git clone https://github.com/wyrd-company/agent-svgtools.git
 cd agent-svgtools
 cargo build --release
 ```
 
-The local binary is written to `target/release/agent-svgtools`.
+Cargo writes the compiled binary to `target/release/agent-svgtools`.
 
 ## Run with npx
 
-The `@wyrd-company/agent-svgtools` npm package downloads the release binary for
-your platform and runs it, so Node.js 16 or newer is enough:
+The `@wyrd-company/agent-svgtools` npm package downloads the release binary for your platform and runs it. Node.js 16 or newer is required:
 
-```bash
+```sh
 npx @wyrd-company/agent-svgtools --help
 ```
 
 ## Prebuilt release binaries
 
-Each [GitHub release](https://github.com/wyrd-company/agent-svgtools/releases)
-provides archives and SHA-256 checksum files for these targets:
+Each [GitHub release](https://github.com/wyrd-company/agent-svgtools/releases) provides archives and adjacent `.sha256` checksum files for these targets:
 
 | Platform | Target triple | Archive |
 | --- | --- | --- |
@@ -70,14 +68,15 @@ provides archives and SHA-256 checksum files for these targets:
 | Linux arm64 | `aarch64-unknown-linux-musl` | `.tar.gz` |
 | Windows x64 | `x86_64-pc-windows-msvc` | `.zip` |
 
-The Linux archives use musl static builds. Verify an archive against its
-adjacent `.sha256` file before installing it.
+The Linux archives ship musl static binaries. Verify an archive against its `.sha256` file before unpacking it onto your `PATH`.
 
 ## Verify the install
 
-```bash
+Confirm the binary is on your `PATH` and prints its version and command list:
+
+```sh
 agent-svgtools --version
 agent-svgtools --help
 ```
 
-Every subcommand also supports `--help`.
+Once both commands succeed, follow [Getting started](getting-started.md) to run your first reconstruction check, or browse every subcommand in [Command reference](commands.md).

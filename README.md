@@ -23,6 +23,8 @@ iterate-and-improve loop.
 - **Artifacts**: diff heatmaps, labeled side-by-side panels, onion-skin blends,
   and coordinate grids — built for a vision model to read.
 
+Read the full tutorials, guides, scoring explanation, and generated command reference in the [published documentation](https://wyrd.foo/docs/agent-svgtools/).
+
 ## Install
 
 ```bash
@@ -143,8 +145,8 @@ with exact output schemas.
 - **TOON by default** for all commands; `--format json`, `--format jsonl`, and
   `--pretty` (for JSON) are available. JSONL streams a header record followed by
   one record per list element (e.g. per diff region).
-- **Exit codes**: `0` success, `1` usage/IO error, `2` threshold not met
-  (`judge`/`compare`).
+- **Exit codes**: `0` success, `1` I/O, parsing, or processing error, `2`
+  threshold not met (`judge`/`compare`) or invalid CLI arguments.
 
 ## How scoring works
 

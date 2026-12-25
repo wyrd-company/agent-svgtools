@@ -43,7 +43,7 @@ pub struct Args {
     /// Region detection block size in pixels (default: auto).
     #[arg(long)]
     pub block: Option<u32>,
-    /// Maximum number of error regions to report.
+    /// Maximum number of error regions to report (default: 8).
     #[arg(long)]
     pub max_regions: Option<usize>,
 }

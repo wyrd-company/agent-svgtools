@@ -62,18 +62,29 @@ The release plan lives in `.github/intentional/plan.json`. The [Intentional Rele
 
 ## Public docs
 
-The public docs are `docs/user/`: `docs.yml` and the Markdown pages, each with
-`product: agent-svgtools` in its front matter. Everything under `docs/user/` is
-published to [wyrd.foo](https://wyrd.foo/tools/agent-svgtools/); other `docs/`
-folders are private. Validate a change from a wyrd.foo checkout:
+The public docs are `docs/user/`: `docs.yml` and the Markdown pages, each with `product: agent-svgtools` in its front matter. Everything under `docs/user/` is published to [wyrd.foo](https://wyrd.foo/tools/agent-svgtools/); other `docs/` folders are private.
+
+`docs/user/commands.md` is generated from the Clap CLI definitions in `src/`. Regenerate it after changing any command, argument, option, or help text:
 
 ```bash
-node publisher/cli.ts validate <path to this checkout> --owner wyrd-company/agent-svgtools
+./scripts/generate-docs.sh
 ```
 
-Docs release on their own through the `agent-svgtools-docs` release unit
-(`docs/user`, tagged `agent-svgtools-docs@{version}`), so a docs-only change adds
-an intent for that unit:
+The documentation screenshots and recordings under `docs/user/assets/` (`tutorial-*.png`, `workflow-artifacts.png`, `ci-gate.gif`, and `ci-gate.png`) are generated from `docs/user/examples/` by `demo/docs-captures/build-captures.sh` (see [`demo/docs-captures/README.md`](demo/docs-captures/README.md)):
+
+```bash
+./demo/docs-captures/build-captures.sh
+```
+
+`cargo test --all-features --workspace` (including `tests/user_docs.rs`) verifies command-reference freshness, obsolete generated pages, relative links and fragments, design-document link bans, `docs.yml` asset listing and per-asset usage, navigation completeness, CLI examples, and the live tutorial workflow.
+
+Validate a change from a wyrd.foo checkout:
+
+```bash
+task validate:repo -- <path to this checkout>
+```
+
+Docs release on their own through the `agent-svgtools-docs` release unit (`docs/user`, tagged `agent-svgtools-docs@{version}`), so a docs-only change adds an intent for that unit:
 
 ```bash
 intentional add --release-unit agent-svgtools-docs:patch \
