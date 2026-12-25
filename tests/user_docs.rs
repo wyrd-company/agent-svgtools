@@ -148,6 +148,26 @@ fn format_code_list(items: &[&str]) -> String {
         .join(", ")
 }
 
+fn format_top_fields(keys: &[&str], details: &[(&str, String)], optional: &[&str]) -> String {
+    let mut parts = Vec::with_capacity(keys.len());
+    for (idx, key) in keys.iter().enumerate() {
+        let mut entry = if optional.contains(key) {
+            format!("optional `{key}`")
+        } else {
+            format!("`{key}`")
+        };
+        if let Some((_, desc)) = details.iter().find(|(k, _)| k == key) {
+            entry.push_str(&format!(" ({desc})"));
+        }
+        if idx + 1 == keys.len() && keys.len() > 1 {
+            parts.push(format!("and {entry}"));
+        } else {
+            parts.push(entry);
+        }
+    }
+    parts.join(", ")
+}
+
 fn format_with_commas(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
@@ -335,15 +355,29 @@ fn subcommand_reference_notes(name: &str) -> Option<String> {
     let max_dim = format_with_commas(RENDER_MAX_DIM as usize);
 
     match name {
-        "judge" => Some(format!(
-            "- **Report fields:** `reference` ({}), `candidate`, `rendered` ({}), `scores` ({}; `scope` is `canvas` or `foreground`), `warnings`, `regions` ({}), optional `artifacts` ({}), and optional `threshold` ({}).\n- **JSONL records:** One header record (`type: \"judge\"`, including `region_count`) followed by one `type: \"region\"` record per region.\n- **Rendering and parsing:** Uses `resvg` {resvg_ver}. The SVG is rendered at the reference image dimensions; an aspect-ratio difference greater than 1% adds a warning to `warnings`. SVG input must be well-formed XML, with at most {max_attrs} attributes per element and a maximum tree nesting depth of {SVG_MAX_NESTING} levels (expanded `<use>` references count toward the limit). Repeated default namespace declarations on the same element, processing instructions with the reserved `xml` target in any letter case, invalid numeric character references, and unresolved general entity references fail with exit code `{EXIT_RUNTIME_ERR}`, `failed to parse SVG` on stderr, and no report. Recursive clip, mask, pattern, marker, and filter cycles are ignored; empty `<g>` elements do not expand parent bounds; CSS rules after XML comments in `<style>` elements are applied.\n- **Supported raster inputs:** PNG, JPEG, BMP, GIF, WebP, and TIFF.",
-            format_code_list(JUDGE_REF_KEYS),
-            format_code_list(DIMS_KEYS),
-            format_code_list(SCORES_KEYS),
-            format_code_list(REGION_KEYS),
-            format_code_list(ARTIFACT_KEYS),
-            format_code_list(THRESHOLD_KEYS),
-        )),
+        "judge" => {
+            let fields = format_top_fields(
+                JUDGE_TOP_KEYS,
+                &[
+                    ("reference", format_code_list(JUDGE_REF_KEYS)),
+                    ("rendered", format_code_list(DIMS_KEYS)),
+                    (
+                        "scores",
+                        format!(
+                            "{}; `scope` is `canvas` or `foreground`",
+                            format_code_list(SCORES_KEYS)
+                        ),
+                    ),
+                    ("regions", format_code_list(REGION_KEYS)),
+                    ("artifacts", format_code_list(ARTIFACT_KEYS)),
+                    ("threshold", format_code_list(THRESHOLD_KEYS)),
+                ],
+                &["artifacts", "threshold"],
+            );
+            Some(format!(
+                "- **Report fields:** {fields}.\n- **JSONL records:** One header record (`type: \"judge\"`, including `region_count`) followed by one `type: \"region\"` record per region.\n- **Rendering and parsing:** Uses `resvg` {resvg_ver}. The SVG is rendered at the reference image dimensions; an aspect-ratio difference greater than 1% adds a warning to `warnings`. SVG input must be well-formed XML, with at most {max_attrs} attributes per element and a maximum tree nesting depth of {SVG_MAX_NESTING} levels (expanded `<use>` references count toward the limit). Repeated default namespace declarations on the same element, processing instructions with the reserved `xml` target in any letter case, invalid numeric character references, and unresolved general entity references fail with exit code `{EXIT_RUNTIME_ERR}`, `failed to parse SVG` on stderr, and no report. Recursive clip, mask, pattern, marker, and filter cycles are ignored; empty `<g>` elements do not expand parent bounds; CSS rules after XML comments in `<style>` elements are applied.\n- **Supported raster inputs:** PNG, JPEG, BMP, GIF, WebP, and TIFF.",
+            ))
+        }
         "render" => Some(format!(
             "- **Report fields:** {}.\n- **Dimensions:** Passing both `--width` and `--height` stretches the SVG to fill; passing one preserves aspect ratio; passing neither multiplies the SVG's intrinsic size by `--scale` (default `1.0`). Target dimensions are capped at {max_dim} pixels per side.\n- **Background colors:** Accepts `#rgb`, `#rrggbb`, `#rrggbbaa` (with or without `#`), `white`, `black`, `transparent`, or `none`. Omitting `--background` leaves transparent pixels transparent.\n- **Rendering and parsing:** Uses `resvg` {resvg_ver} with the same XML well-formedness, {max_attrs}-attribute, and {SVG_MAX_NESTING}-level nesting limits as `judge`. Parsing failures exit with code `{EXIT_RUNTIME_ERR}`, print `failed to parse SVG` to stderr, and write no output file.",
             format_code_list(RENDER_TOP_KEYS),
@@ -358,21 +392,43 @@ fn subcommand_reference_notes(name: &str) -> Option<String> {
             format_code_list(COLOR_ENTRY_KEYS),
             format_code_list(LOCATION_KEYS),
         )),
-        "compare" => Some(format!(
-            "- **Report fields:** `image_a`, `image_b`, `dimensions` ({}), `scores` ({}; `scope` is `canvas` or `foreground`), `warnings`, `regions` ({}), optional `artifacts` ({}), and optional `threshold` ({}).\n- **JSONL records:** One header record (`type: \"compare\"`, including `region_count`) followed by one `type: \"region\"` record per region.\n- **Dimension handling:** If `image_b` differs in size from `image_a`, `image_b` is resized to `image_a`'s dimensions using triangle filtering and a warning is added to `warnings`.",
-            format_code_list(DIMS_KEYS),
-            format_code_list(SCORES_KEYS),
-            format_code_list(REGION_KEYS),
-            format_code_list(ARTIFACT_KEYS),
-            format_code_list(THRESHOLD_KEYS),
-        )),
-        "inspect" => Some(format!(
-            "- **Report fields:** `svg`, `view_box`, `width`, `height`, `structure` ({}), `naming` ({}), `palette` ({}), and `safety` ({}).\n- **XML and namespace rules:** Requires well-formed XML with at most {max_attrs} attributes per element and rejects any DTD (`<!DOCTYPE>`), repeated default namespace declarations on the same element, processing instructions with the reserved `xml` target in any letter case, and invalid numeric character references. Parsing failures exit with code `{EXIT_RUNTIME_ERR}`, print `failed to parse SVG` to stderr, and emit no report.\n- **Attribute and safety behavior:** Reads unprefixed SVG attributes only from the no-namespace attribute; reference resolution prefers `href` and falls back to XLink `href` only when `href` is absent. The safety audit is conservative and namespace-agnostic: it flags `foreignObject`, `image`, and `script` tags, any `on*` attribute in any namespace, any non-fragment `href` in any namespace, external URLs or `@import` rules in attributes and `<style>` blocks, and any `data:` payload.",
-            format_code_list(INSPECT_STRUCTURE_KEYS),
-            format_code_list(INSPECT_NAMING_KEYS),
-            format_code_list(INSPECT_PALETTE_KEYS),
-            format_code_list(INSPECT_SAFETY_KEYS),
-        )),
+        "compare" => {
+            let fields = format_top_fields(
+                COMPARE_TOP_KEYS,
+                &[
+                    ("dimensions", format_code_list(DIMS_KEYS)),
+                    (
+                        "scores",
+                        format!(
+                            "{}; `scope` is `canvas` or `foreground`",
+                            format_code_list(SCORES_KEYS)
+                        ),
+                    ),
+                    ("regions", format_code_list(REGION_KEYS)),
+                    ("artifacts", format_code_list(ARTIFACT_KEYS)),
+                    ("threshold", format_code_list(THRESHOLD_KEYS)),
+                ],
+                &["artifacts", "threshold"],
+            );
+            Some(format!(
+                "- **Report fields:** {fields}.\n- **JSONL records:** One header record (`type: \"compare\"`, including `region_count`) followed by one `type: \"region\"` record per region.\n- **Dimension handling:** If `image_b` differs in size from `image_a`, `image_b` is resized to `image_a`'s dimensions using triangle filtering and a warning is added to `warnings`.",
+            ))
+        }
+        "inspect" => {
+            let fields = format_top_fields(
+                INSPECT_TOP_KEYS,
+                &[
+                    ("structure", format_code_list(INSPECT_STRUCTURE_KEYS)),
+                    ("naming", format_code_list(INSPECT_NAMING_KEYS)),
+                    ("palette", format_code_list(INSPECT_PALETTE_KEYS)),
+                    ("safety", format_code_list(INSPECT_SAFETY_KEYS)),
+                ],
+                &[],
+            );
+            Some(format!(
+                "- **Report fields:** {fields}.\n- **XML and namespace rules:** Requires well-formed XML with at most {max_attrs} attributes per element and rejects any DTD (`<!DOCTYPE>`), repeated default namespace declarations on the same element, processing instructions with the reserved `xml` target in any letter case, and invalid numeric character references. Parsing failures exit with code `{EXIT_RUNTIME_ERR}`, print `failed to parse SVG` to stderr, and emit no report.\n- **Attribute and safety behavior:** Reads unprefixed SVG attributes only from the no-namespace attribute; reference resolution prefers `href` and falls back to XLink `href` only when `href` is absent. The safety audit is conservative and namespace-agnostic: it flags `foreignObject`, `image`, and `script` tags, any `on*` attribute in any namespace, any non-fragment `href` in any namespace, external URLs or `@import` rules in attributes and `<style>` blocks, and any `data:` payload.",
+            ))
+        }
         "skill" => Some(
             "- **Output:** Prints the embedded Markdown agent workflow guide verbatim to stdout (`--format` and `--pretty` do not alter its output).".to_owned(),
         ),
@@ -864,7 +920,7 @@ fn generated_reference_facts_match_live_cli() {
     assert!(dtd_out.stdout.is_empty());
     assert!(String::from_utf8_lossy(&dtd_out.stderr).contains("failed to parse SVG"));
 
-    // 7. SVG_MAX_NESTING limit on render and invalid CLI argument exit code.
+    // 7. SVG_MAX_NESTING and SVG_MAX_ATTRS boundaries, plus invalid CLI argument exit code.
     let nested_svg = tmp.path().join("nested.svg");
     let make_nested = |depth: usize| {
         format!(
@@ -888,10 +944,33 @@ fn generated_reference_facts_match_live_cli() {
         .assert()
         .code(EXIT_RUNTIME_ERR);
 
+    let attrs_svg = tmp.path().join("attrs.svg");
+    let write_attrs = |count: usize| {
+        let mut svg = String::with_capacity(count * 12 + 64);
+        svg.push_str(r#"<svg xmlns="http://www.w3.org/2000/svg"><g"#);
+        for index in 0..count {
+            write!(svg, " data-a{index}=\"\"").unwrap();
+        }
+        svg.push_str("/></svg>");
+        fs::write(&attrs_svg, svg).unwrap();
+    };
+    write_attrs(SVG_MAX_ATTRS);
+    bin().arg("inspect").arg(&attrs_svg).assert().code(EXIT_OK);
+    write_attrs(SVG_MAX_ATTRS + 1);
+    let over_attrs_out = bin()
+        .arg("inspect")
+        .arg(&attrs_svg)
+        .assert()
+        .code(EXIT_RUNTIME_ERR)
+        .get_output()
+        .clone();
+    assert!(over_attrs_out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&over_attrs_out.stderr).contains("failed to parse SVG"));
+
     // Invalid CLI arguments exit with EXIT_THRESHOLD_OR_USAGE (2).
     bin().arg("judge").assert().code(EXIT_THRESHOLD_OR_USAGE);
 
-    // 8. skill prints raw Markdown even when --format json is passed.
+    // 8. skill prints raw Markdown even when --format json is passed (normalizing CRLF on Windows).
     let skill_out = bin()
         .args(["skill", "--format", "json"])
         .assert()
@@ -899,8 +978,9 @@ fn generated_reference_facts_match_live_cli() {
         .get_output()
         .stdout
         .clone();
+    let skill_text = String::from_utf8_lossy(&skill_out).replace("\r\n", "\n");
     assert!(
-        String::from_utf8_lossy(&skill_out).starts_with("---\nname: agent-svgtools\n"),
+        skill_text.starts_with("---\nname: agent-svgtools\n"),
         "skill output must remain raw Markdown under --format json"
     );
 }
