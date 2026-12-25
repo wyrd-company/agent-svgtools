@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+### Fixes
+
+- Complete --help descriptions for trace coloring modes and max-regions default.
+
 ## 0.2.2
 
 ### Features

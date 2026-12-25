@@ -24,8 +24,8 @@ products:
   agent-svgtools:
     name: agent-svgtools
     # `version` and `docs-version` are written by intentional; do not edit them.
-    version: 0.2.2
-    docs-version: 0.1.1
+    version: 0.2.3
+    docs-version: 0.1.2
     tagline: Close the loop for agents authoring SVG from images.
     blurb: >-
       A machine-first Rust CLI that helps agents reconstruct raster artwork as maintainable SVG by inspecting structure, rendering candidates, scoring visual agreement, and localizing differences.
