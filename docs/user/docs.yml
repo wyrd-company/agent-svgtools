@@ -11,6 +11,14 @@ assets:
   - assets/logo-dark.svg
   - assets/favicon.svg
   - assets/social-image.png
+  - assets/tutorial-first-pass-side-by-side.png
+  - assets/tutorial-first-pass-diff.png
+  - assets/tutorial-final-side-by-side.png
+  - assets/workflow-artifacts.png
+  - assets/ci-gate.png
+  - examples/owl.png
+  - examples/first-pass.svg
+  - examples/final.svg
 products:
   agent-svgtools:
     name: agent-svgtools
@@ -19,9 +27,7 @@ products:
     docs-version: 0.1.1
     tagline: Close the loop for agents authoring SVG from images.
     blurb: >-
-      A machine-first Rust CLI that helps agents reconstruct raster artwork as
-      maintainable SVG by inspecting structure, rendering candidates, scoring
-      visual agreement, and localizing differences.
+      A machine-first Rust CLI that helps agents reconstruct raster artwork as maintainable SVG by inspecting structure, rendering candidates, scoring visual agreement, and localizing differences.
     status: stable
     category: Agent Tooling
     order: 5
@@ -39,6 +45,7 @@ products:
     media:
       - src: assets/demo.gif
         caption: Agent reconstructing an owl with agent-svgtools
+        alt: Terminal recording showing agent-svgtools colors, foreground judge scores, side-by-side comparison cards, and a final inspect audit across an owl SVG reconstruction.
     kinds:
       - kind: cli
         install:
@@ -56,3 +63,14 @@ products:
           - method: npx
             os: [macos, linux, windows]
             command: npx @wyrd-company/agent-svgtools --help
+    nav:
+      - section: Users
+        groups:
+          - group: Tutorials
+            pages: [getting-started]
+          - group: How-to guides
+            pages: [install, usage, automate-visual-checks]
+          - group: Explanation
+            pages: [overview, scoring]
+          - group: References
+            pages: [commands]

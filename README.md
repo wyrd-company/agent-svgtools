@@ -23,6 +23,8 @@ iterate-and-improve loop.
 - **Artifacts**: diff heatmaps, labeled side-by-side panels, onion-skin blends,
   and coordinate grids — built for a vision model to read.
 
+Read the full tutorials, guides, scoring explanation, and generated command reference in the [published documentation](https://wyrd.foo/docs/agent-svgtools/).
+
 ## Install
 
 ```bash
