@@ -33,7 +33,9 @@ pub enum LayerMode {
 /// Color vs. black-and-white tracing.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
 pub enum Coloring {
+    /// Full-color multi-layer tracing.
     Color,
+    /// Black-and-white threshold tracing.
     Binary,
 }
 
