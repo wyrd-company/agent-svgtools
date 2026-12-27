@@ -20,11 +20,14 @@
     "npm": {
       "kind": "npm",
       "release_unit": "agent-svgtools",
-      "follows": [
-        "github-release"
-      ],
+      "follows": [],
       "consumer_path": {
         "packages": [
+          "@wyrd-company/agent-svgtools-darwin-arm64",
+          "@wyrd-company/agent-svgtools-darwin-x64",
+          "@wyrd-company/agent-svgtools-linux-arm64",
+          "@wyrd-company/agent-svgtools-linux-x64",
+          "@wyrd-company/agent-svgtools-win32-x64",
           "@wyrd-company/agent-svgtools"
         ],
         "registry": "https://registry.npmjs.org"

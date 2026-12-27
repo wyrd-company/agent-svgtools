@@ -37,6 +37,7 @@ jobs:
     outputs:
       tap: ${{ steps.files.outputs.tap }}
       formula: ${{ steps.files.outputs.formula }}
+      version: ${{ steps.files.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,12 +52,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.describe.outputs.staging-tag }}
+          VERSIONS: ${{ steps.describe.outputs.versions }}
         run: |
           plan=.github/intentional/plan.json
+          unit="$(jq -er '.targets.homebrew.release_unit' "$plan")"
           tap="$(jq -er '.targets.homebrew.consumer_path.repository' "$plan")"
           formula="$(jq -er '.targets.homebrew.consumer_path.path' "$plan")"
+          version="$(jq -er --arg unit "$unit" '.[$unit]' <<<"$VERSIONS")"
           bash .github/actions/intentional-release/publish/download.sh "$TAG" "$RUNNER_TEMP/homebrew-formula" "${formula##*/}"
-          printf 'tap=%s\nformula=%s\n' "$tap" "$formula" >>"$GITHUB_OUTPUT"
+          printf 'tap=%s\nformula=%s\nversion=%s\n' "$tap" "$formula" "$version" >>"$GITHUB_OUTPUT"
       - name: Check the formula against the build's
         env:
           STAGED: ${{ inputs.staged }}
@@ -91,10 +95,19 @@ jobs:
         with:
           name: staged-homebrew-formula
           path: ${{ runner.temp }}/homebrew-formula
+      - name: Check out the release chain's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/intentional-release
       - name: Checkout the tap's default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ needs.download.outputs.tap }}
+          # Without a ref, checkout takes another repository's default branch,
+          # but this repository's release tag, when it is its own tap.
+          ref: ${{ needs.download.outputs.tap == github.repository && github.event.repository.default_branch || '' }}
           path: intentional-release-tap
           ssh-key: ${{ secrets.FORMULAE_PUBLISH_KEY }}
       - name: Commit and push the staged formula
@@ -102,13 +115,24 @@ jobs:
         env:
           FORMULA: ${{ needs.download.outputs.formula }}
           RELEASE: ${{ inputs.release }}
+          VERSION: ${{ needs.download.outputs.version }}
         run: |
           destination="$(realpath --canonicalize-missing -- "$FORMULA")"
           if [[ "$destination" != "$PWD/$FORMULA" ]]; then
             echo "::error::The tap's formula path must be relative and contain no symbolic links."
             exit 1
           fi
-          install -D -m 0644 -- "$RUNNER_TEMP/homebrew-formula/${FORMULA##*/}" "$FORMULA"
+          staged_formula="$RUNNER_TEMP/homebrew-formula/${FORMULA##*/}"
+          if [[ -f "$FORMULA" ]]; then
+            newer_version="$(bash "$GITHUB_WORKSPACE/.github/actions/intentional-release/publish/newer-release.sh" formula-newer "$FORMULA" "$staged_formula" "${VERSION:-}")"
+            if [[ -n "$newer_version" ]]; then
+              message="Leaving $FORMULA at version $newer_version: it is newer than the staged formula for $RELEASE."
+              echo "::notice::$message"
+              printf '%s\n\n' "$message" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+              exit 0
+            fi
+          fi
+          install -D -m 0644 -- "$staged_formula" "$FORMULA"
           git add -- "$FORMULA"
           # The tap's Git attributes can change a file as Git stores it, such
           # as its line endings, so the formula is pushed only as the blob of

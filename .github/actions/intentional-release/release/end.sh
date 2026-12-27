@@ -93,3 +93,43 @@ fi
 printf 'commit=%s\n' "$commit" >>"${GITHUB_OUTPUT:-/dev/null}"
 run_url="$(jq --raw-output '.html_url // empty' <<<"${dispatched:-null}" 2>/dev/null || true)"
 summary "$outcome Started version.yml on $default_branch to cut the intents that merged meanwhile${run_url:+: $run_url}."
+
+# When infra_gate and infra_workflow are configured, wake any infrastructure
+# changes that deferred while the earlier release was in flight.
+if [[ -n "${INFRA_WORKFLOW:-}" && -n "${INFRA_PATH:-}" && -n "${INFRA_ENVIRONMENTS:-}" ]]; then
+  if git_remote fetch --quiet --no-tags --depth=1 origin "refs/heads/$default_branch"; then
+    default_tree="$(git rev-parse --quiet --verify "FETCH_HEAD:${INFRA_PATH}" 2>/dev/null || true)"
+    if [[ -n "$default_tree" && "$(git cat-file -t "$default_tree" 2>/dev/null || true)" == "tree" ]]; then
+      needs_wakeup=false
+      read -r -a infra_envs <<<"$INFRA_ENVIRONMENTS"
+      for env_name in "${infra_envs[@]}"; do
+        infra_ref="$(infra_applied_ref "$env_name")"
+        applied_oid="$(remote_oid git_remote "$infra_ref")"
+        if [[ -z "$applied_oid" ]]; then
+          needs_wakeup=true
+          break
+        fi
+        if git_remote fetch --quiet --no-tags origin "$infra_ref" 2>/dev/null; then
+          applied_tree="$(git show --no-patch --format=%B FETCH_HEAD | awk 'index($0, "tree: ") == 1 { print substr($0, 7); exit }')"
+          if [[ "$applied_tree" != "$default_tree" ]]; then
+            needs_wakeup=true
+            break
+          fi
+        else
+          needs_wakeup=true
+          break
+        fi
+      done
+      if [[ "$needs_wakeup" == true ]]; then
+        if infra_dispatch="$(gh api --method POST "repos/$repository/actions/workflows/$INFRA_WORKFLOW/dispatches" \
+          -f ref="$default_branch" -f 'inputs[environment]=all' -f 'inputs[action]=apply' 2>&1)"; then
+          summary "Dispatched $INFRA_WORKFLOW on $default_branch because $INFRA_PATH differs from at least one environment's applied infrastructure ref."
+        else
+          release_notice warning "Could not dispatch $INFRA_WORKFLOW on $default_branch to wake pending infrastructure changes ($infra_dispatch)."
+        fi
+      fi
+    fi
+  else
+    release_notice warning "Could not fetch $default_branch to check whether $INFRA_PATH has pending infrastructure changes."
+  fi
+fi

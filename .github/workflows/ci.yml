@@ -45,5 +45,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: cargo test
         run: cargo test --all-features --workspace
+      - name: npm launcher test
+        run: node --test npm/test/launcher.test.js
       - name: cargo build --release
         run: cargo build --release

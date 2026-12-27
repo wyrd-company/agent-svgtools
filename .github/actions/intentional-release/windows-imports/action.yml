@@ -1,0 +1,9 @@
+name: Check Windows runtime imports
+description: Reject Visual C++ Redistributable imports in the extracted Windows executables.
+inputs:
+  archive-directory:
+    description: The directory containing the extracted build.
+    required: true
+runs:
+  using: node24
+  main: index.mjs

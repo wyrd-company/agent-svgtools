@@ -7,13 +7,14 @@
         "announce": false,
         "approval": false,
         "ci_workflow": "ci",
-        "cloudflare_worker": false,
+        "crates_io_cargo_version": "",
         "crates_io_from_release": false,
         "crates_io_packages": [
           "agent-svgtools"
         ],
         "crates_io_unit": "agent-svgtools",
         "default_branch": "main",
+        "deploy_target": "none",
         "github_release_archives": [
           "aarch64-apple-darwin agent-svgtools-{version}-aarch64-apple-darwin.tar.gz",
           "x86_64-apple-darwin agent-svgtools-{version}-x86_64-apple-darwin.tar.gz",
@@ -36,19 +37,26 @@
         "homebrew_formula": "Formula/agent-svgtools.rb",
         "homebrew_formula_recipe": "./.github/actions/homebrew-formula",
         "homebrew_from_release": true,
+        "homebrew_pull_request": false,
         "homebrew_tap": "wyrd-company/homebrew-tools",
         "homebrew_unit": "agent-svgtools",
         "hooks": [
           "publish-product-docs publish-docs.yml agent-svgtools follows=github-release,crates-io,npm,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY",
           "publish-standalone-docs publish-docs.yml agent-svgtools-docs follows=github-release,crates-io,npm,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY"
         ],
-        "npm_build_recipe": "",
-        "npm_from_release": true,
+        "keep_staged_files": false,
+        "npm_build_recipe": "./.github/actions/build-npm",
+        "npm_from_builds": true,
+        "npm_from_release": false,
         "npm_node_version": "",
         "npm_packages": [
+          "@wyrd-company/agent-svgtools-darwin-arm64",
+          "@wyrd-company/agent-svgtools-darwin-x64",
+          "@wyrd-company/agent-svgtools-linux-arm64",
+          "@wyrd-company/agent-svgtools-linux-x64",
+          "@wyrd-company/agent-svgtools-win32-x64",
           "@wyrd-company/agent-svgtools"
         ],
-        "npm_stand_in": false,
         "npm_unit": "agent-svgtools",
         "release_model": {
           "$schema": "https://intentional.foo/schemas/release-model/1",
@@ -155,13 +163,18 @@
           "homebrew"
         ]
       },
-      "commit": "f84eacd72057b782e3f53352927314f8c3261cf0",
+      "commit": "138dab2ecbdcb9633cfc66068dfb9c8a77ee9087",
       "context": {},
       "generated": "2026-12-24T04:44:38.564629473-08:00[America/Los_Angeles]",
       "parts": [],
       "paths": {
         ".github/actions/intentional-release/branch-refs.sh": {
           "blob": "ebbcd80d71e482ff65f6c21ca32b97d8ba2792ec",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/builds/check-npm.mjs": {
+          "blob": "04c49c1181c9ad24accd7bce7bd861831c4d4aca",
           "mode": "100644",
           "origin": "toha"
         },
@@ -186,7 +199,7 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/cut/cut.sh": {
-          "blob": "ad46e77a7e1f9b6406414b64293721066739399d",
+          "blob": "ea9fb2bcae86e767cbfd2d3976f03631b5b138d9",
           "mode": "100644",
           "origin": "toha"
         },
@@ -206,7 +219,7 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/describe/describe.sh": {
-          "blob": "d3adea5cc9cc6c4f278ff59666d0877c3874a3be",
+          "blob": "43520f1df5bca4480d5574a7757a1c85a75ead29",
           "mode": "100644",
           "origin": "toha"
         },
@@ -216,12 +229,17 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/download/smoke-homebrew.sh": {
-          "blob": "f82e77dc599fb4ac0e1cbd659f1253b2e80208f2",
+          "blob": "bb31c62ad077df6bcc734f5a17bbc9f53ecb33e3",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/download/smoke-npm.mjs": {
+          "blob": "52e4ede55ef9e959ccd37fc32879cc594b2b3f38",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/download/smoke-npm.sh": {
-          "blob": "8a80dcb962645afc5ecb5f349abd277ccc253a74",
+          "blob": "33eef2f8c4f9b14e5082e4a71e6b166e996da321",
           "mode": "100644",
           "origin": "toha"
         },
@@ -232,6 +250,11 @@
         },
         ".github/actions/intentional-release/install/check-pin.sh": {
           "blob": "538a97a90f6377b26e66ffd7f05fb0efdc048293",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/npm-packages.mjs": {
+          "blob": "c782121e59167127b0a367c39d195508a6b09acd",
           "mode": "100644",
           "origin": "toha"
         },
@@ -250,8 +273,13 @@
           "mode": "100644",
           "origin": "toha"
         },
+        ".github/actions/intentional-release/publish/newer-release.sh": {
+          "blob": "a53f471fbbd11969a4d3db6650d58b7c04b909c0",
+          "mode": "100644",
+          "origin": "toha"
+        },
         ".github/actions/intentional-release/publish/npm.sh": {
-          "blob": "bbf86118fa91e9bdbd39decabc05c4b374443899",
+          "blob": "3cc4ff8012c7a71c0d319ba048ac51fb1496b969",
           "mode": "100644",
           "origin": "toha"
         },
@@ -261,7 +289,7 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/release-targets.jq": {
-          "blob": "cbea90985820544e5641a05cd9ed61aed5a7487f",
+          "blob": "431d5307b954b786499aa043ec961d68cc4f54ae",
           "mode": "100644",
           "origin": "toha"
         },
@@ -271,7 +299,7 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/release/end.sh": {
-          "blob": "c6315d49751af5f371889a1672b59a0c4befc058",
+          "blob": "2dd03e56b47f199b1a01be1863df3eaf1148afd0",
           "mode": "100644",
           "origin": "toha"
         },
@@ -286,17 +314,17 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/stage/action.yml": {
-          "blob": "c18ccb02bed0c4cd08a5a32748458b5099a59cb0",
+          "blob": "a18627e44eb3878ab4c5c5b8e3d39f6f8f6a20dd",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/stage/index.mjs": {
-          "blob": "47c6ee2771ead625a4369f279414352bb9c5535f",
+          "blob": "665ba81d575f42163ecc0a75b27445c043e93ec4",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/staged/check-draft.sh": {
-          "blob": "05778e23c4edb778a5ee1666e35de2b0a52c47d1",
+          "blob": "a8ab6249f01ebb8a8a0de6e13ab381ca621f7f41",
           "mode": "100644",
           "origin": "toha"
         },
@@ -306,17 +334,27 @@
           "origin": "toha"
         },
         ".github/actions/intentional-release/staged/publish-notes.sh": {
-          "blob": "c01d4c9cf02b41174e6a34f31d88bb485cd83343",
+          "blob": "f275632ebdb72adffe65c5cbe4d6f41e4cb849b2",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/standalone-refs.sh": {
-          "blob": "345958c40c4bdc63c001a6ca89ce404b937630de",
+          "blob": "3c6892515fd2385a5de4be2f08a1efa71de4fa9d",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/actions/intentional-release/start/start.sh": {
           "blob": "e456db7b32cdd3d1dbf49b6ec3395e01fd9f6cc9",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/windows-imports/action.yml": {
+          "blob": "aa8dcc9d663c6d82fd1610c343dce9ddfdf2c64e",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/actions/intentional-release/windows-imports/index.mjs": {
+          "blob": "45e4ac3f8c2e488f771ada03790648d5dd0b048a",
           "mode": "100644",
           "origin": "toha"
         },
@@ -326,12 +364,12 @@
           "origin": "toha"
         },
         ".github/intentional/plan.json": {
-          "blob": "4a0a737ecdd694f6916ddf3afe8671fa4094a017",
+          "blob": "fc92a630fe8afbb4a90ed10ac4e329c0d7480b01",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/intentional/renovate.json": {
-          "blob": "0701f6857d71dcde34dc6b32910922a5c451def0",
+          "blob": "f94533e338ea32e6dcaadeaf99f562e0f2033c19",
           "mode": "100644",
           "origin": "toha"
         },
@@ -341,12 +379,17 @@
           "origin": "toha"
         },
         ".github/workflows/build.yml": {
-          "blob": "daf5665031d6e764ca32e926dcad153e362de696",
+          "blob": "9c4b8f161b41492987f319938546ca820f4448b6",
+          "mode": "100644",
+          "origin": "toha"
+        },
+        ".github/workflows/cargo-config.yml": {
+          "blob": "991c211daa2ff8357844dea60dfffa7f6f6729be",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/publish-crates-io.yml": {
-          "blob": "709daf51de95b177dfc792fe79d7afa2c5d49d94",
+          "blob": "dd64d784719950dd1e155099d37d67c9a32af106",
           "mode": "100644",
           "origin": "toha"
         },
@@ -356,27 +399,27 @@
           "origin": "toha"
         },
         ".github/workflows/publish-homebrew.yml": {
-          "blob": "eaf508d898ae1353c5ec2c6bbb9f9a4cd4e2782d",
+          "blob": "c11786726e1eeaa8253505fc682a4d6d2de9c614",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/publish-npm.yml": {
-          "blob": "8742343128385deb2328b5a648638f2188035a63",
+          "blob": "a150f2b575d1079272392dbdb40323132f0918d4",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/rehearse.yml": {
-          "blob": "68f7e3229cb46241f0e2971546e5e9748d018ca9",
+          "blob": "fa9e585f70aa225ca537af4a39de19004a17c64a",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/release.yml": {
-          "blob": "dcc0188decbb9146c8584d9b04682fdd277ecab2",
+          "blob": "fb0aa5d38eb1be2bd22f9e18f9b59c1dfad5b9f9",
           "mode": "100644",
           "origin": "toha"
         },
         ".github/workflows/smoke.yml": {
-          "blob": "cabd2fbbae3fb104ed1f17cbd9cf1c17c5fa20e7",
+          "blob": "6f11f225901e1ddb610f1380f908a5e22b14b566",
           "mode": "100644",
           "origin": "toha"
         },
@@ -386,10 +429,177 @@
           "origin": "toha"
         }
       },
+      "render_inputs": {
+        "previous": {
+          "answers": {
+            "after_apply": "cargo update --workspace",
+            "announce": false,
+            "approval": false,
+            "ci_workflow": "ci",
+            "cloudflare_worker": false,
+            "crates_io_cargo_version": "",
+            "crates_io_from_release": false,
+            "crates_io_packages": [
+              "agent-svgtools"
+            ],
+            "crates_io_unit": "agent-svgtools",
+            "default_branch": "main",
+            "github_release_archives": [
+              "aarch64-apple-darwin agent-svgtools-{version}-aarch64-apple-darwin.tar.gz",
+              "x86_64-apple-darwin agent-svgtools-{version}-x86_64-apple-darwin.tar.gz",
+              "x86_64-unknown-linux-musl agent-svgtools-{version}-x86_64-unknown-linux-musl.tar.gz",
+              "aarch64-unknown-linux-musl agent-svgtools-{version}-aarch64-unknown-linux-musl.tar.gz",
+              "x86_64-pc-windows-msvc agent-svgtools-{version}-x86_64-pc-windows-msvc.zip"
+            ],
+            "github_release_builds": [
+              "aarch64-apple-darwin macos-latest",
+              "x86_64-apple-darwin macos-15-intel",
+              "x86_64-unknown-linux-musl ubuntu-latest",
+              "aarch64-unknown-linux-musl ubuntu-latest ubuntu-24.04-arm",
+              "x86_64-pc-windows-msvc windows-latest"
+            ],
+            "github_release_recipe": "./.github/actions/build-release",
+            "github_release_rehearsal_paths": [],
+            "github_release_rehearse": true,
+            "github_release_smoke_recipe": "./.github/actions/smoke-release",
+            "github_release_unit": "agent-svgtools",
+            "homebrew_formula": "Formula/agent-svgtools.rb",
+            "homebrew_formula_recipe": "./.github/actions/homebrew-formula",
+            "homebrew_from_release": true,
+            "homebrew_pull_request": false,
+            "homebrew_tap": "wyrd-company/homebrew-tools",
+            "homebrew_unit": "agent-svgtools",
+            "hooks": [
+              "publish-product-docs publish-docs.yml agent-svgtools follows=github-release,crates-io,npm,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY",
+              "publish-standalone-docs publish-docs.yml agent-svgtools-docs follows=github-release,crates-io,npm,homebrew tag-input=ref secrets=WYRD_TOOLS_DOCS_PUBLISHER_APP_ID,WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY"
+            ],
+            "keep_staged_files": false,
+            "npm_build_recipe": "./.github/actions/build-npm",
+            "npm_from_builds": true,
+            "npm_from_release": false,
+            "npm_node_version": "",
+            "npm_packages": [
+              "@wyrd-company/agent-svgtools-darwin-arm64",
+              "@wyrd-company/agent-svgtools-darwin-x64",
+              "@wyrd-company/agent-svgtools-linux-arm64",
+              "@wyrd-company/agent-svgtools-linux-x64",
+              "@wyrd-company/agent-svgtools-win32-x64",
+              "@wyrd-company/agent-svgtools"
+            ],
+            "npm_unit": "agent-svgtools",
+            "release_model": {
+              "$schema": "https://intentional.foo/schemas/release-model/1",
+              "paths": {
+                "config": ".intentional/config.yml",
+                "intents": ".intentional/intents",
+                "model": ".intentional/release-model.json"
+              },
+              "release_groups": {
+                "fixed": [],
+                "linked": []
+              },
+              "release_units": {
+                "agent-svgtools": {
+                  "changelog": "CHANGELOG.md",
+                  "depends_on": [],
+                  "disposition": "managed",
+                  "ecosystems": [
+                    "cargo",
+                    "npm"
+                  ],
+                  "path": ".",
+                  "projections": [
+                    {
+                      "adapter": "cargo",
+                      "file": "Cargo.toml",
+                      "generic": false,
+                      "mode": "committed",
+                      "native_identity": "agent-svgtools",
+                      "workspace_file": "Cargo.toml"
+                    },
+                    {
+                      "adapter": "npm",
+                      "file": "npm/package.json",
+                      "generic": false,
+                      "mode": "committed",
+                      "native_identity": "@wyrd-company/agent-svgtools",
+                      "workspace_file": "npm/package.json"
+                    },
+                    {
+                      "adapter": "yaml",
+                      "file": "/docs/user/docs.yml",
+                      "generic": true,
+                      "mode": "committed",
+                      "pointer": "/products/agent-svgtools/version",
+                      "workspace_file": "docs/user/docs.yml"
+                    }
+                  ],
+                  "release_record": "required",
+                  "sources": [
+                    {
+                      "detector": "cargo-package",
+                      "path": "Cargo.toml"
+                    },
+                    {
+                      "detector": "npm-package",
+                      "path": "npm/package.json"
+                    }
+                  ],
+                  "tags": {
+                    "primary": {
+                      "role": "primary",
+                      "tag_after": [],
+                      "template": "{version}"
+                    }
+                  }
+                },
+                "agent-svgtools-docs": {
+                  "changelog": "docs/user/CHANGELOG.md",
+                  "depends_on": [
+                    "agent-svgtools"
+                  ],
+                  "disposition": "managed",
+                  "ecosystems": [],
+                  "path": "docs/user",
+                  "projections": [
+                    {
+                      "adapter": "yaml",
+                      "file": "/docs/user/docs.yml",
+                      "generic": true,
+                      "mode": "committed",
+                      "pointer": "/products/agent-svgtools/docs-version",
+                      "workspace_file": "docs/user/docs.yml"
+                    }
+                  ],
+                  "release_record": "required",
+                  "sources": [],
+                  "tags": {
+                    "primary": {
+                      "role": "primary",
+                      "tag_after": [],
+                      "template": "{id}@{version}"
+                    }
+                  }
+                }
+              },
+              "workspace_tags": {}
+            },
+            "requires_pull_requests": false,
+            "targets": [
+              "github-release",
+              "crates-io",
+              "npm",
+              "homebrew"
+            ]
+          },
+          "exists": true
+        },
+        "projection": 2
+      },
       "source": "gh:wyrd-company/intentional-release#templates/release-chain",
       "target": ".",
-      "template": "gh:wyrd-company/intentional-release@f84eacd72057b782e3f53352927314f8c3261cf0#templates/release-chain",
-      "template_version": "0.5.1"
+      "template": "gh:wyrd-company/intentional-release@138dab2ecbdcb9633cfc66068dfb9c8a77ee9087#templates/release-chain",
+      "template_version": "0.6.1"
     }
   ]
 }

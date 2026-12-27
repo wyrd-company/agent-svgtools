@@ -11,6 +11,18 @@
       "pinDigests": true,
       "minimumReleaseAge": "1 day",
       "labels": ["intentional-cli"]
+    },
+    {
+      "description": "The release-chain template owns the Node.js version in the workflows it generates.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["uses-with"],
+      "matchPackageNames": ["actions/node-versions"],
+      "matchFileNames": [
+        "/^\\.github/workflows/build\\.yml$/",
+        "/^\\.github/workflows/publish-npm\\.yml$/",
+        "/^\\.github/workflows/smoke\\.yml$/"
+      ],
+      "enabled": false
     }
   ]
 }

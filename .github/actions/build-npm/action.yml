@@ -1,0 +1,22 @@
+name: Build agent-svgtools npm packages
+description: Pack the @wyrd-company/agent-svgtools launcher and platform packages from the GitHub Release archives.
+inputs:
+  version:
+    description: Release version for all npm packages.
+    required: true
+  output-directory:
+    description: Directory to write the packed .tgz tarballs into.
+    required: true
+  files-directory:
+    description: Directory holding the collected GitHub Release archives and SHA256SUMS.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Pack platform and launcher npm packages
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+        FILES_DIRECTORY: ${{ inputs.files-directory }}
+      run: node "${GITHUB_ACTION_PATH}/pack.mjs"

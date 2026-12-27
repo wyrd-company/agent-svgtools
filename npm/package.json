@@ -19,13 +19,16 @@
   "bin": {
     "agent-svgtools": "bin/agent-svgtools.js"
   },
-  "scripts": {
-    "postinstall": "node install.js"
-  },
   "files": [
-    "bin/agent-svgtools.js",
-    "install.js"
+    "bin/agent-svgtools.js"
   ],
+  "optionalDependencies": {
+    "@wyrd-company/agent-svgtools-darwin-arm64": "0.2.3",
+    "@wyrd-company/agent-svgtools-darwin-x64": "0.2.3",
+    "@wyrd-company/agent-svgtools-linux-arm64": "0.2.3",
+    "@wyrd-company/agent-svgtools-linux-x64": "0.2.3",
+    "@wyrd-company/agent-svgtools-win32-x64": "0.2.3"
+  },
   "engines": {
     "node": ">=16"
   },

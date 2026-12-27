@@ -116,6 +116,7 @@ export const stage = async ({
   token,
   repository,
   wait,
+  onDraft,
 }) => {
   const targets = stagedFiles(directory);
   const gh = github({ api, token, repository, wait });
@@ -153,6 +154,9 @@ export const stage = async ({
     log(
       `Created the draft GitHub Release at tag ${release}, ${draft.html_url}.`,
     );
+  }
+  if (typeof draft.html_url === "string" && draft.html_url) {
+    onDraft?.(draft.html_url);
   }
 
   const assets = async () => gh.all(`${gh.base}/releases/${draft.id}/assets`);
@@ -250,6 +254,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       api: process.env.GITHUB_API_URL,
       token: input("token", { required: true }),
       repository: process.env.GITHUB_REPOSITORY,
+      onDraft: (url) => setOutput("draft-url", url),
     });
     setOutput("result", JSON.stringify(result));
   });
