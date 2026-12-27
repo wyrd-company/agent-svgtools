@@ -10,9 +10,9 @@ npx @wyrd-company/agent-svgtools judge logo.png candidate.svg
 npm install --global @wyrd-company/agent-svgtools
 ```
 
-On install, a small postinstall script downloads the correct prebuilt binary
-for your platform from the matching GitHub Release and verifies its checksum.
-No native toolchain is required.
+Prebuilt native binaries are distributed as platform-specific optional
+dependencies with no postinstall scripts, so installation works out of the box
+with `npm` and `pnpm`. No native toolchain is required.
 
 Supported: macOS (arm64/x64), Linux (x64/arm64, musl static), Windows (x64).
 
