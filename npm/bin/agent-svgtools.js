@@ -48,6 +48,26 @@ function resolveBinary(platform = process.platform, arch = process.arch, searchD
     realDir = searchDir;
   }
 
+  const launcherPkgPath = path.resolve(realDir, "..", "package.json");
+  let expectedVersion;
+  try {
+    const launcherManifest = JSON.parse(fs.readFileSync(launcherPkgPath, "utf8"));
+    expectedVersion =
+      launcherManifest &&
+      launcherManifest.optionalDependencies &&
+      launcherManifest.optionalDependencies[target.pkg];
+  } catch (err) {
+    throw new Error(
+      `failed to read launcher manifest ${launcherPkgPath}: ${err.message}`
+    );
+  }
+
+  if (typeof expectedVersion !== "string" || expectedVersion.length === 0) {
+    throw new Error(
+      `launcher manifest ${launcherPkgPath} does not declare an exact version for ${target.pkg}.`
+    );
+  }
+
   let pkgJsonPath;
   try {
     pkgJsonPath = require.resolve(`${target.pkg}/package.json`, {
@@ -56,6 +76,33 @@ function resolveBinary(platform = process.platform, arch = process.arch, searchD
   } catch {
     throw new Error(
       `platform package ${target.pkg} is not installed. Reinstall @wyrd-company/agent-svgtools with optional dependencies enabled, or run \`cargo install agent-svgtools\`.`
+    );
+  }
+
+  let resolvedManifest;
+  try {
+    resolvedManifest = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
+  } catch (err) {
+    throw new Error(
+      `failed to read platform package manifest ${pkgJsonPath}: ${err.message}`
+    );
+  }
+
+  if (
+    !resolvedManifest ||
+    resolvedManifest.name !== target.pkg ||
+    resolvedManifest.version !== expectedVersion
+  ) {
+    const foundName =
+      resolvedManifest && typeof resolvedManifest.name === "string"
+        ? resolvedManifest.name
+        : "<unknown>";
+    const foundVersion =
+      resolvedManifest && typeof resolvedManifest.version === "string"
+        ? resolvedManifest.version
+        : "<unknown>";
+    throw new Error(
+      `resolved ${target.pkg} at ${pkgJsonPath} is ${foundName}@${foundVersion}, expected ${target.pkg}@${expectedVersion}. Reinstall @wyrd-company/agent-svgtools with optional dependencies enabled, or run \`cargo install agent-svgtools\`.`
     );
   }
 
