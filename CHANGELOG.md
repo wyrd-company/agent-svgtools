@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4
+
+### Fixes
+
+- Distribute prebuilt npm binaries as platform-specific optional dependencies so installation works with pnpm and npm without postinstall scripts.
+
 ## 0.2.3
 
 ### Fixes

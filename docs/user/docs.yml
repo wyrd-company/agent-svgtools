@@ -24,7 +24,7 @@ products:
   agent-svgtools:
     name: agent-svgtools
     # `version` and `docs-version` are written by intentional; do not edit them.
-    version: 0.2.3
+    version: 0.2.4
     docs-version: 0.1.2
     tagline: Close the loop for agents authoring SVG from images.
     blurb: >-
