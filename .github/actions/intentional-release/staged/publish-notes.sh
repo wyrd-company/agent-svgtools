@@ -19,7 +19,7 @@ release="$(gh release view --repo "$repo" --json isDraft,assets -- "$tag")"
 keep="${KEEP_STAGED_FILES:-false}"
 remove="$(jq -r --argjson staged "$STAGED" --arg keep "$keep" '
   ($staged.targets | to_entries
-    | map(select($keep != "true" or .key == "cloudflare-worker" or .key == "ghcr" or .key == "devcontainer-feature") | .value.files[].name)) as $names
+    | map(select($keep != "true" or .key == "cloudflare-worker" or .key == "github-pages" or .key == "ghcr" or .key == "devcontainer-feature") | .value.files[].name)) as $names
   | .assets[].name | select(. as $name | $names | index($name))
 ' <<<"$release")"
 while IFS= read -r name; do

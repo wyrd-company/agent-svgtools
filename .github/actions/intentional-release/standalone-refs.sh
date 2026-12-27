@@ -22,6 +22,16 @@ promote_ref() {
   printf '%s\n' "refs/intentional-release/promote/$1"
 }
 
+# The applied infrastructure record for an environment: a custom ref.
+infra_applied_ref() {
+  printf '%s\n' "refs/intentional-release/infra/$1"
+}
+
+# The active or failed infrastructure apply lease for an environment: a custom ref.
+infra_applying_ref() {
+  printf '%s\n' "refs/intentional-release/infra-applying/$1"
+}
+
 # The run ID a cut record or claim records in its message, from the
 # fetched commit given.
 recorded_run_id() {

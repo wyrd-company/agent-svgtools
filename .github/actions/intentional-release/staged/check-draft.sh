@@ -16,7 +16,7 @@ tag="${1:?the tag of the draft is required}"
 extra_assets="${2:-}"
 repo="repos/${GITHUB_REPOSITORY:?the repository is required}"
 if ! digests="$(jq --compact-output --exit-status '
-  del(.targets["cloudflare-worker"], .targets["ghcr"], .targets["devcontainer-feature"]) | [.targets[].files[]] | map({key: .name, value: .sha256}) | from_entries
+  del(.targets["cloudflare-worker"], .targets["github-pages"], .targets["ghcr"], .targets["devcontainer-feature"]) | [.targets[].files[]] | map({key: .name, value: .sha256}) | from_entries
 ' <<<"${STAGED:-}" 2>/dev/null)"; then
   echo "::error::The build's list of staged files is missing or is not what build.yml outputs."
   exit 1
@@ -45,6 +45,7 @@ assets="$(list_assets)"
 ids="$(jq -r --argjson staged "$STAGED" '
   [
     ($staged.targets["cloudflare-worker"].files[]?.name | select(test("^cloudflare-worker-[a-z][a-z0-9-]{0,62}[.]tar[.]gz$"))),
+    ($staged.targets["github-pages"].files[]?.name | select(. == "github-pages.tar.gz")),
     ($staged.targets["ghcr"].files[]?.name | select(. == "intentional-release-ghcr-image.json")),
     ($staged.targets["devcontainer-feature"].files[]?.name | select(. == "intentional-release-devcontainer-feature.json"))
   ] as $names

@@ -16,18 +16,6 @@
         ".github/workflows/smoke.yml"
       ],
       "enabled": false
-    },
-    {
-      "description": "The release-chain template owns the Node.js version in these generated workflows.",
-      "matchManagers": ["github-actions"],
-      "matchDepTypes": ["uses-with"],
-      "matchPackageNames": ["actions/node-versions"],
-      "matchFileNames": [
-        ".github/workflows/build.yml",
-        ".github/workflows/publish-npm.yml",
-        ".github/workflows/smoke.yml"
-      ],
-      "enabled": false
     }
   ],
   "cargo": {
