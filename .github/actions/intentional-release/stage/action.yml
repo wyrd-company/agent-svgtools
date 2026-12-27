@@ -19,6 +19,8 @@ inputs:
 outputs:
   result:
     description: The result of built, as JSON.
+  draft-url:
+    description: The HTML URL of the draft GitHub Release.
 runs:
   using: node24
   main: index.mjs

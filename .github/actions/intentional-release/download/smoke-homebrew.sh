@@ -16,20 +16,45 @@ formula="$tap/${asset%.rb}"
 if brew command trust >/dev/null 2>&1; then
   brew trust --formula "$formula"
 fi
-if [[ -n "${INTENTIONAL_RELEASE_FILES:-}" ]]; then
-  # Seed the clean cache at the formula's original URL. Homebrew sees the
-  # original formula, chooses the asset for this runner, and checks its SHA.
-  url="$(brew info --json=v2 "$formula" | jq -er '.formulae[0].urls.stable.url')"
+# Seeds the clean cache at the formula's original URL with the staged file $1.
+# Homebrew sees the original formula and checks the file's SHA.
+serve_staged() {
+  local cache
+  cache="$(brew --cache --build-from-source "$formula")"
+  test -n "$cache"
+  mkdir -p "$(dirname "$cache")"
+  cp "$1" "$cache"
+}
+formula_url() {
+  brew info --json=v2 "$formula" | jq -er '.formulae[0].urls.stable.url'
+}
+if [[ -n "${NPM_VERSION:-}" ]]; then
+  # The formula installs a package npm does not have yet, by the URL npm will
+  # serve it from.
+  url="$(formula_url)"
+  tarball="$(jq -er --arg url "$url" --arg version "$NPM_VERSION" '
+    [.targets.homebrew.follows[] as $target
+     | .targets[$target] | select(.kind == "npm") | .consumer_path as $npm
+     | $npm.packages[]
+      | select("\($npm.registry | rtrimstr("/"))/\(.)/-/\(split("/") | last)-\($version).tgz" == $url)
+      | ltrimstr("@") | sub("/"; "-") | "\(.)-\($version).tgz"]
+    | first // ""
+  ' .github/intentional/plan.json)"
+  if [[ -z "$tarball" || ! -f "$RUNNER_TEMP/staged/$tarball" ]]; then
+    echo "::error::The formula's URL $url is not the npm tarball URL of a package this release publishes at $NPM_VERSION."
+    exit 1
+  fi
+  serve_staged "$RUNNER_TEMP/staged/$tarball"
+elif [[ -n "${INTENTIONAL_RELEASE_FILES:-}" ]]; then
+  # Homebrew chooses the asset for this runner.
+  url="$(formula_url)"
   prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$STAGING_TAG/"
   file="${url#"$prefix"}"
   if [[ "$file" == "$url" || "$file" == */* || ! -f "$INTENTIONAL_RELEASE_FILES/$file" ]]; then
     echo "::error::The formula's URL $url does not name a staged release archive."
     exit 1
   fi
-  cache="$(brew --cache --build-from-source "$formula")"
-  test -n "$cache"
-  mkdir -p "$(dirname "$cache")"
-  cp "$INTENTIONAL_RELEASE_FILES/$file" "$cache"
+  serve_staged "$INTENTIONAL_RELEASE_FILES/$file"
 fi
 brew install --build-from-source "$formula"
 brew test "$formula"

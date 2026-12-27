@@ -13,9 +13,9 @@
 #   commit   the commit the release's version tag names
 #   staging-tag  the tag of the draft GitHub Release
 #   targets  the names of the publish targets it carries, as JSON
-#   notes    a file holding the release notes: those of the GitHub Release
-#            target's unit when the release carries that target, and those of
-#            every unit otherwise, under a heading each when there are several
+#   notes    a file holding the release notes: those of the single release unit
+#            when the release carries one, and those of every unit under a
+#            heading each when it carries several
 
 set -euo pipefail
 
@@ -75,9 +75,8 @@ targets="$(jq -L "$(dirname "${BASH_SOURCE[0]}")/.." --compact-output --argjson 
   'include "release-targets"; release_targets($units) | keys_unsorted' \
   "$plan_data")"
 
-# Use the GitHub Release target's unit for both the draft tag and its
-# notes. Without that target, use the first unit, whose tag dispatched us, and
-# the notes of every unit.
+# Use the GitHub Release target's unit for the draft tag when the release
+# carries that target, and the first unit (whose tag dispatched us) otherwise.
 staging_unit="$(jq --compact-output --argjson units "$units" '
   .targets["github-release"].release_unit as $unit
   | first($units[] | select(.id == $unit)) // $units[0]
@@ -103,8 +102,7 @@ changelog_section() {
 }
 
 # The draft and announcement share these notes.
-if jq --exit-status 'index("github-release") != null' <<<"$targets" >/dev/null ||
-  [[ "$(jq length <<<"$units")" == 1 ]]; then
+if [[ "$(jq length <<<"$units")" == 1 ]]; then
   changelog_section "$staging_unit" >"$work/release-notes.md"
 else
   while IFS= read -r unit; do

@@ -3,7 +3,8 @@
 # publish-npm.yml runs it, for each package in the order the plan names them.
 #
 # npm.sh publish <folder>
-#   Publishes each staged tarball in <folder> unless npm already has it. It
+#   Publishes the staged platform packages and waits until npm serves their
+#   bytes before publishing the other packages. It
 #   reads the abbreviated package document npm install reads. A version the
 #   document lists with the staged tarball's SHA-512 integrity is already
 #   published; one it lists with another integrity fails the job. Any other
@@ -28,7 +29,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/registry-wait.sh"
 
 command="${1:?publish or served is required}"
 : "${VERSION:?the version of the npm packages is required}"
-plan="$(jq -ec '.targets.npm.consumer_path' .github/intentional/plan.json)"
+target="${TARGET:-npm}"
+plan="$(jq -ec --arg target "$target" '.targets[$target] | select(.kind == "npm") | .consumer_path' .github/intentional/plan.json)"
 registry="$(jq -er '.registry | rtrimstr("/")' <<<"$plan")"
 mapfile -t packages < <(jq -er '.packages[]' <<<"$plan")
 
@@ -51,16 +53,11 @@ lists_integrity() {
 }
 accept=(--header 'Accept: application/vnd.npm.install-v1+json')
 
-publish() {
-  local folder document status tag=latest
-  folder="$(cd "${1:?the folder of staged tarballs is required}" && pwd)"
+publish_group() {
+  local folder="$1" tag="$2" package document status
+  shift 2
   document="$(mktemp)"
-  if [[ "${VERSION%%+*}" == *-* ]]; then
-    tag=next
-  fi
-  # npm reads no configuration of the checkout's.
-  cd "$(mktemp -d)"
-  for package in "${packages[@]}"; do
+  for package in "$@"; do
     local archive integrity listed output
     archive="$folder/$(tarball_of "$package")"
     integrity="$(integrity_of "$archive")"
@@ -84,9 +81,17 @@ publish() {
       exit 1
     fi
     output="$(mktemp)"
-    if npm publish --ignore-scripts --access public --tag "$tag" --registry "$registry/" -- "$archive" >"$output" 2>&1; then
+    local -a publish_args=(publish --ignore-scripts --access public --registry "$registry/")
+    if [[ -n "$tag" ]]; then
+      publish_args+=(--tag "$tag")
+    fi
+    if npm "${publish_args[@]}" -- "$archive" >"$output" 2>&1; then
       cat "$output"
-      echo "Published $package@$VERSION with the tag $tag."
+      if [[ -n "$tag" ]]; then
+        echo "Published $package@$VERSION with the tag $tag."
+      else
+        echo "Published $package@$VERSION."
+      fi
     else
       cat "$output"
       if ! grep -Fq "You cannot publish over the previously published versions: $VERSION." "$output"; then
@@ -98,57 +103,107 @@ publish() {
   done
 }
 
+publish() {
+  local folder packed package tag="" document tarball
+  local -a platforms others
+  folder="$(cd "${1:?the folder of staged tarballs is required}" && pwd)"
+  packed="$(node --input-type=module - "$folder" "$target" "$VERSION" <<'JS'
+import { stagedPackages } from "./.github/actions/intentional-release/npm-packages.mjs";
+const [folder, target, version] = process.argv.slice(2);
+console.log(JSON.stringify(stagedPackages(folder, target, version)));
+JS
+)"
+  mapfile -t platforms < <(jq -r '.[] | select(.platform) | .name' <<<"$packed")
+  mapfile -t others < <(jq -r '.[] | select(.platform | not) | .name' <<<"$packed")
+  # Leave stable tags implicit so npm refuses moving latest backward.
+  if [[ "${VERSION%%+*}" == *-* ]]; then
+    tag=next
+  fi
+  # npm reads no configuration of the checkout's or runner's, and npm 11
+  # rejects loading the same path for both user and global config layers.
+  local config_dir
+  config_dir="$(mktemp -d)"
+  if [[ -z "${NPM_CONFIG_USERCONFIG:-}" && -z "${npm_config_userconfig:-}" ]]; then
+    export NPM_CONFIG_USERCONFIG="$config_dir/userconfig"
+  fi
+  if [[ -z "${NPM_CONFIG_GLOBALCONFIG:-}" && -z "${npm_config_globalconfig:-}" ]]; then
+    export NPM_CONFIG_GLOBALCONFIG="$config_dir/globalconfig"
+  fi
+  unset NPM_CONFIG_REGISTRY npm_config_registry
+  cd "$(mktemp -d)"
+  if ((${#platforms[@]} > 0)); then
+    publish_group "$folder" "$tag" "${platforms[@]}"
+    document="$(mktemp)"
+    tarball="$(mktemp)"
+    for package in "${platforms[@]}"; do
+      verify_served "$package" "$(sha256_of "$folder/$(tarball_of "$package")")" "$document" "$tarball"
+    done
+  fi
+  publish_group "$folder" "$tag" "${others[@]}"
+}
+
+sha256_of() {
+  local digest
+  digest="$(sha256sum <"$1")"
+  echo "${digest%% *}"
+}
+
+verify_served() {
+  local package="$1" staged="$2" document="$3" tarball="$4"
+  local url status from download path last digest integrity
+  url="$(document_of "$package")"
+  while :; do
+    fetch status "$url" "$document" "${accept[@]}"
+    from=""
+    download=""
+    if [[ "$status" == 200 ]]; then
+      from="$(jq -r --arg version "$VERSION" '.versions[$version].dist.tarball // ""' "$document")"
+    fi
+    # npm can list a version before it serves the tarball.
+    if [[ -n "$from" ]]; then
+      fetch download "$from" "$tarball"
+    fi
+    if [[ "$download" == 200 ]]; then
+      break
+    fi
+    if [[ -n "$from" ]]; then
+      path="$from" last="$(answered "$download")"
+      echo "npm lists $package@$VERSION, and $path $last."
+    else
+      path="$url" last="$(answered "$status")"
+      echo "npm does not list $package@$VERSION yet: $path $last."
+    fi
+    if ! pause; then
+      echo "::error::npm did not serve $package@$VERSION within $WAIT_SECONDS seconds of the first read: $path $last. Re-run the failed jobs of the release's run to wait again."
+      exit 1
+    fi
+  done
+  digest="$(sha256_of "$tarball")"
+  integrity="$(integrity_of "$tarball")"
+  if [[ "$digest" != "$staged" ]]; then
+    echo "::error::npm serves $package@$VERSION from $from with the SHA-256 $digest, not the staged $staged. Deprecate the version with npm deprecate, abandon the release with abandon.yml, and release its changes under a newer version."
+    exit 1
+  fi
+  if ! lists_integrity "$document" "$integrity"; then
+    echo "::error::npm lists $package@$VERSION with the integrity $(jq -r --arg version "$VERSION" '.versions[$version].dist.integrity // "none"' "$document"), not its tarball's $integrity. Deprecate the version with npm deprecate, abandon the release with abandon.yml, and release its changes under a newer version."
+    exit 1
+  fi
+  echo "npm serves $package@$VERSION with the staged tarball, $(waited) seconds after the first read."
+}
+
 served() {
   : "${STAGED:?the staged files, as build.yml outputs them, are required}"
-  local document tarball
+  local package document tarball
   document="$(mktemp)"
   tarball="$(mktemp)"
   for package in "${packages[@]}"; do
-    local file staged url status from download path last digest integrity
+    local file staged
     file="$(tarball_of "$package")"
-    if ! staged="$(jq -er --arg file "$file" '.targets.npm.files[] | select(.name == $file) | .sha256' <<<"$STAGED")"; then
+    if ! staged="$(jq -er --arg target "$target" --arg file "$file" '.targets[$target].files[] | select(.name == $file) | .sha256' <<<"$STAGED")"; then
       echo "::error::The build staged no $file for $package."
       exit 1
     fi
-    url="$(document_of "$package")"
-    while :; do
-      fetch status "$url" "$document" "${accept[@]}"
-      from=""
-      download=""
-      if [[ "$status" == 200 ]]; then
-        from="$(jq -r --arg version "$VERSION" '.versions[$version].dist.tarball // ""' "$document")"
-      fi
-      # npm can list a version before it serves the tarball.
-      if [[ -n "$from" ]]; then
-        fetch download "$from" "$tarball"
-      fi
-      if [[ "$download" == 200 ]]; then
-        break
-      fi
-      if [[ -n "$from" ]]; then
-        path="$from" last="$(answered "$download")"
-        echo "npm lists $package@$VERSION, and $path $last."
-      else
-        path="$url" last="$(answered "$status")"
-        echo "npm does not list $package@$VERSION yet: $path $last."
-      fi
-      if ! pause; then
-        echo "::error::npm did not serve $package@$VERSION within $WAIT_SECONDS seconds of the first read: $path $last. Re-run the failed jobs of the release's run to wait again."
-        exit 1
-      fi
-    done
-    digest="$(sha256sum <"$tarball")"
-    digest="${digest%% *}"
-    integrity="$(integrity_of "$tarball")"
-    if [[ "$digest" != "$staged" ]]; then
-      echo "::error::npm serves $package@$VERSION from $from with the SHA-256 $digest, not the staged $staged. Deprecate the version with npm deprecate, abandon the release with abandon.yml, and release its changes under a newer version."
-      exit 1
-    fi
-    if ! lists_integrity "$document" "$integrity"; then
-      echo "::error::npm lists $package@$VERSION with the integrity $(jq -r --arg version "$VERSION" '.versions[$version].dist.integrity // "none"' "$document"), not its tarball's $integrity. Deprecate the version with npm deprecate, abandon the release with abandon.yml, and release its changes under a newer version."
-      exit 1
-    fi
-    echo "npm serves $package@$VERSION with the staged tarball, $(waited) seconds after the first read."
+    verify_served "$package" "$staged" "$document" "$tarball"
   done
 }
 

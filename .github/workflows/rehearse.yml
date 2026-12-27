@@ -205,6 +205,11 @@ jobs:
           ARCHIVE: ${{ matrix.archive }}
           VERSION: ${{ needs.version.outputs.version }}
         run: bash .github/actions/intentional-release/builds/extract.sh "$RUNNER_TEMP/staged/github-release/${ARCHIVE//\{version\}/$VERSION}" "$RUNNER_TEMP/archive"
+      - name: Check Windows runtime imports
+        if: matrix.archive != ''
+        uses: ./.github/actions/intentional-release/windows-imports
+        with:
+          archive-directory: ${{ runner.temp }}/archive
       - name: Install and test the build
         uses: "./.github/actions/smoke-release"
         with:
@@ -231,8 +236,8 @@ jobs:
         with:
           release: ${{ needs.version.outputs.tag }}
           version: ${{ needs.version.outputs.formula-version }}
-          files-directory: ${{ runner.temp }}/staged/github-release
           output: ${{ runner.temp }}/homebrew-formula/agent-svgtools.rb
+          files-directory: ${{ runner.temp }}/staged/github-release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rehearsal-homebrew-formula
